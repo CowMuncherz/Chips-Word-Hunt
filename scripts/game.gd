@@ -525,7 +525,7 @@ func show_help() -> void:
 
 ## `world` shows everyone's scores instead of the ones set on this device.
 func show_scores(mode: Mode, highlight: int = -1, world: bool = false) -> void:
-	if world or not scores.unsent().is_empty():
+	if world:
 		cloud.sync()
 	_draw_scores(mode, highlight, world)
 
@@ -572,7 +572,7 @@ func _cloud_note(just_scored: bool, world: bool) -> String:
 			return "Can't get the latest scores right now." if scores.has_world() else "Can't reach the world scores right now."
 		return ""
 	if not scores.unsent().is_empty():
-		return "Adding to the world scores..." if cloud.busy else "Saved here. It will join the world scores when you're back online."
+		return "Adding to the world scores..." if cloud.busy else "Saved here. It will join the world scores next time you open the game online."
 	return "Added to the world scores!" if just_scored else ""
 
 
@@ -628,6 +628,7 @@ func _save_score() -> void:
 	if initials_edit.text == "":
 		return
 	var place := scores.add(MODE_NAME[board.mode], initials_edit.text, board.score, _end_date)
+	cloud.sync()
 	show_scores(board.mode, place)
 
 
