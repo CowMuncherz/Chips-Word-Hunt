@@ -24,6 +24,7 @@ Chip's Word Hunt is a word puzzle game in the spirit of Bookworm, watched over b
 - **Bookmark a tile.** Drag any tile to the slot, even a burning one. To use it, tap the slot so it lights up, then spell with the other letters: with S saved, linking L-U-T makes LU[S]T. Tap it partway through a word to put the letter right there, and tap again to try another spot or stop using it.
 - **Time the chameleons.** From level 2, a two-color tile can appear that switches between two letters after every word, with the next one shown in its corner. Use it now, wait a turn, or bookmark it to lock in the letter it has.
 - **Feed Chip.** Each word of five or more letters earns a bone. Four bones let Chip dig up any three tiles, even burning ones, and swap them for new letters.
+- **Play fetch.** Chip always wants one small thing, shown next to the tennis ball: a word ending in -ING, a six-letter word, two chameleon tiles. Do it for two bones and Chip asks for something new. If the bones don't fit, each one pays 200 points. Anything you haven't managed in ten words is swapped for another.
 - **Stuck?** Tap Chip to change the whole board, at the price of more fire.
 
 **Classic** has no clock: fire moves after each word. In **Action** it burns in real time. Each mode keeps its own top ten, saved on your device.

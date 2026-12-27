@@ -8,10 +8,12 @@ var count := 0:
 	set(value):
 		if value > count:
 			_drop = 1.0
+			_settled = count
 		count = value
 var digging := false
 
-var _drop := 0.0  ## Runs from 1 to 0 while the newest bone falls into place.
+var _drop := 0.0  ## Runs from 1 to 0 while the newest bones fall into place.
+var _settled := 0  ## How many were there before them.
 var _font: Font = preload("res://fonts/LilitaOne-Regular.ttf")
 
 
@@ -38,7 +40,7 @@ func _draw() -> void:
 		var at := Vector2(8.0 + gap * (i + 0.5), size.y / 2.0)
 		draw_bone(self, at, -0.4, zoom, Color("5c3c24"))
 		if i < count:
-			var falling := _drop if i == count - 1 else 0.0
+			var falling := _drop if i >= _settled else 0.0
 			draw_bone(self, at - Vector2(0, size.y * 0.8 * falling * falling), -0.4, zoom, Color(Color("fff1d0"), 1.0 - falling * 0.6))
 	var text := "STOP" if digging else "DIG!"
 	var font_size := int(clampf(minf(size.y * 0.46, (size.x - room) * 0.31), 16.0, 30.0))

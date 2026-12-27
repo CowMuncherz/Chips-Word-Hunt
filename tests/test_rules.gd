@@ -8,6 +8,7 @@ const Layout := preload("res://scripts/layout.gd")
 const HighScores := preload("res://scripts/high_scores.gd")
 const SavedGame := preload("res://scripts/saved_game.gd")
 const BonusWords := preload("res://scripts/bonus_words.gd")
+const Bounties := preload("res://scripts/bounties.gd")
 const Kind := Tile.Kind
 
 var failures := 0
@@ -41,6 +42,7 @@ func _initialize() -> void:
 	test_chameleon()
 	test_weave()
 	test_treats()
+	test_bounties()
 	test_saving()
 	test_full_games()
 	print("%d checks, %d failures" % [checks, failures])
@@ -234,7 +236,7 @@ func test_layouts() -> void:
 			check(Rect2(Vector2.ZERO, page.size).encloses(rect), "%s: %s on the page" % [device, names[i]])
 			for k in range(i + 1, names.size()):
 				check(not rect.intersects(page.items[names[k]]), "%s: %s clear of %s" % [device, names[i], names[k]])
-		check(names.size() == 17, "every control placed")
+		check(names.size() == 18, "every control placed")
 		check(not page.items.NewGame.merge(page.items.FullScreen).intersects(page.items.Help), device + ": room for a wide menu button")
 
 
@@ -367,7 +369,7 @@ func test_saving() -> void:
 	var good := Board.new(lex, Board.Mode.CLASSIC, 50).to_dict()
 	check(Board.from_dict(lex, good) != null, "sound data loads")
 	var breaks := {
-		"version": 99, "mode": 7, "columns": [], "stowed": ["?", "", 0, 1, -1.0], "score": "lots", "treats": null,
+		"version": 99, "mode": 7, "columns": [], "stowed": ["?", "", 0, 1, -1.0], "score": "lots", "treats": null, "bounty": { kind = "walkies" },
 	}
 	for key: String in breaks:
 		var bad := good.duplicate(true)
@@ -443,6 +445,98 @@ func test_treats() -> void:
 	b.treats = 4
 	b.lost = true
 	check(b.dig([above]).is_empty(), "not after the game is over")
+
+
+func want(b: Board, kind: String, wanted := "", need := 1) -> void:
+	b.bounty = { kind = kind, want = wanted, need = need, left = Bounties.PATIENCE }
+
+
+func test_bounties() -> void:
+	var b := Board.new(lex, Board.Mode.CLASSIC, 19)
+	check(Bounties.is_sound(b.bounty), "one from the start")
+	var words := {
+		"ending": ["ED", "BAKED", "BRAID"], "starting": ["B", "BRAID", "CRAB"], "length": ["5", "BRAID", "CARE"],
+		"vowels": ["3", "ARENA", "BRAID"], "double": ["", "HILL", "BRAID"],
+	}
+	for kind: String in words:
+		for i: int in [2, 1]:
+			var fresh := Board.new(lex, Board.Mode.CLASSIC, 20)
+			fresh.bonus_word = ""
+			want(fresh, kind, words[kind][0])
+			var path := rig(fresh, 1, 0, words[kind][i].split(""))
+			check(fresh.would_fetch(path) == (i == 1), "%s: foretold for %s" % [kind, words[kind][i]])
+			var got: bool = not fresh.play(path).bounty.is_empty()
+			check(got == (i == 1), "%s: %s" % [kind, words[kind][i]])
+			check((fresh.bounty.kind != kind) == got, kind + ": a new kind follows only a finished one")
+	var linked := func() -> Array: return Bounties._offers(b).get("ending", [])
+	rig(b, 1, 0, ["I", "N", "G"])
+	check("ING" in linked.call() and not "ST" in linked.call(), "endings are asked for when their letters are linked")
+	b.tile_at(Vector2i(1, 2)).letter = "E"
+	b.tile_at(Vector2i(5, 5)).letter = "G"
+	check(not "ING" in linked.call(), "and not when they are scattered")
+	b.level = 1
+	check(Bounties._offers(b).length == [6], "six letters at first")
+	for kind: String in ["fire", "bonus"]:
+		want(b, kind)
+		var path := rig(b, 1, 0, ["C", "A", "R", "E"])
+		check(not b.would_fetch(path), kind + ": plain tiles won't do")
+		path[1].kind = Kind.FIRE if kind == "fire" else Kind.GOLD
+		check(b.would_fetch(path), kind + ": one is enough")
+	var shape := [Vector2i(1, 1), Vector2i(1, 2), Vector2i(2, 2), Vector2i(2, 1)]
+	rig(b, 0, 0, [])
+	var care := []
+	for i in 4:
+		care.append(b.tile_at(shape[i]))
+		care[i].letter = "CARE"[i]
+	want(b, "box")
+	check(b.would_fetch(care), "box")
+	want(b, "zigzag")
+	check(not b.would_fetch(care), "a box is not a zig-zag")
+	want(b, "echo")
+	b.last_word = "CAT"
+	check(b.would_fetch(care), "echo")
+	b.last_word = "DOG"
+	check(not b.would_fetch(care), "no echo")
+
+	# Pay: two bones, or points for those that don't fit.
+	for full: int in [0, 3, 4]:
+		b = Board.new(lex, Board.Mode.CLASSIC, 21)
+		b.bonus_word = ""
+		b.treats = full
+		want(b, "starting", "C")
+		var res := b.play(rig(b, 1, 0, ["C", "A", "R", "E"]))
+		var fit := mini(2, 4 - full)
+		check(res.bounty == { treats = fit, points = (2 - fit) * 200 } and b.treats == full + fit, "pay with %d bones already" % full)
+		check(b.score == res.points + res.bounty.points, "spare bones score")
+
+	# Chameleons count up over several words.
+	b = Board.new(lex, Board.Mode.CLASSIC, 22)
+	b.bonus_word = ""
+	want(b, "chameleon", "", 2)
+	check(Bounties.describe(b.bounty) == "Use 2 chameleon tiles", "two asked for")
+	for i in 2:
+		var path := rig(b, 1, 0, ["C", "A", "R", "E"])
+		path[1].alt = "E"
+		check(b.would_fetch(path) == (i == 1) and b.play(path).bounty.is_empty() == (i == 0), "chameleon %d" % (i + 1))
+		if i == 0:
+			check(Bounties.describe(b.bounty) == "Use 1 more chameleon", "one to go")
+
+	# Chip gives up in the end, and nothing is lost by it.
+	want(b, "ending", "ING")
+	b.treats = 1
+	for i in Bounties.PATIENCE:
+		check(b.bounty.kind == "ending", "still waiting")
+		var res := b.play(rig(b, 1, 0, ["C", "A", "R", "E"]))
+		check(res.bounty_swapped == (i == Bounties.PATIENCE - 1) and res.bounty.is_empty(), "patience, word %d" % (i + 1))
+	check(b.bounty.kind != "ending" and b.bounty.left == Bounties.PATIENCE and b.treats == 1, "swapped for another")
+
+	var old := b.to_dict()
+	old.erase("bounty")
+	var loaded: Board = Board.from_dict(lex, old)
+	check(loaded != null and Bounties.is_sound(loaded.bounty), "a save from before bounties still loads")
+	for kind: String in Bounties.TEXT:
+		want(b, kind, "6", 2)
+		check(not "%" in Bounties.describe(b.bounty), kind + " described")
 
 
 func test_chameleon() -> void:

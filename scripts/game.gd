@@ -7,6 +7,8 @@ const BoardView := preload("res://scripts/board_view.gd")
 const Mascot := preload("res://scripts/mascot.gd")
 const Bookmark := preload("res://scripts/bookmark.gd")
 const Treats := preload("res://scripts/treats.gd")
+const Bounties := preload("res://scripts/bounties.gd")
+const BountyCard := preload("res://scripts/bounty_card.gd")
 const Tile := preload("res://scripts/tile.gd")
 const Layout := preload("res://scripts/layout.gd")
 const Decor := preload("res://scripts/decor.gd")
@@ -39,6 +41,8 @@ const HELP := """[b][color=#ffd23c]Making words[/color][/b]  Drag across [b]touc
 
 [b][color=#ffd23c]Treats[/color][/b]  Each word of [b]5 or more letters[/b] earns Chip a bone. With 4 bones, click them, pick up to 3 tiles you don't want, even burning ones, and press DIG to swap them for new letters.
 
+[b][color=#ffd23c]Fetch[/color][/b]  Chip always wants something, shown next to the [b]tennis ball[/b], like a word ending in -ING. Do it for [b]2 bones[/b], and Chip asks for something new. Bones that don't fit pay [b]200 points[/b] each. If it takes more than 10 words, Chip picks something else.
+
 [b][color=#ffd23c]Stuck?[/color][/b]  Click Chip to change the whole board, but it brings a rush of fire.
 
 [b][color=#ffd23c]Saving[/color][/b]  Your game saves itself after every move. If you close it, choose Continue next time. You can also keep one game of your own with Save game in the MENU, and go back to it with Load game.
@@ -57,6 +61,7 @@ static var HELP_TOUCH := HELP.replace("Click", "Tap").replace("click", "tap").ge
 @onready var mascot: Mascot = %Mascot
 @onready var bookmark: Bookmark = %Bookmark
 @onready var treats: Treats = %Treats
+@onready var bounty_card: BountyCard = %Bounty
 @onready var bookmark_label: Label = %BookmarkLabel
 @onready var echo_label: Label = %Echo
 @onready var level_meter: PawMeter = %PawMeter
@@ -109,6 +114,7 @@ func _ready() -> void:
 	bookmark.pressed.connect(_on_bookmark_pressed)
 	treats.full = Board.TREATS_FULL
 	treats.pressed.connect(_on_treats_pressed)
+	bounty_card.pressed.connect(_on_bounty_pressed)
 	submit_button.pressed.connect(submit)
 	clear_button.pressed.connect(view.clear)
 	mascot.pressed.connect(_on_mascot_pressed)
@@ -202,7 +208,9 @@ func submit() -> void:
 	mascot.cheer()
 	_refresh_panel()
 	_made_move()
-	if result.treat and board.treats == Board.TREATS_FULL:
+	if not result.bounty.is_empty():
+		bounty_card.throw_bones(treats)
+	if board.treats == Board.TREATS_FULL and (result.treat or result.bounty.get("treats", 0) > 0):
 		view.note("Chip can dig! Tap the bones", view.size / 2.0 + Vector2(0, -190), Color("ffe14a"), 38, 2.5)
 	if board.lost:
 		_finish()
@@ -230,6 +238,14 @@ func _on_treats_pressed() -> void:
 		view.start_digging()
 	else:
 		view.note("Spell 5+ letters to earn a bone", view.size / 2.0, Color("ffe14a"), 38)
+
+
+func _on_bounty_pressed() -> void:
+	if not playing or overlay.visible or view.digging:
+		return
+	view.note("Do this for %d bones!" % Bounties.TREATS, view.size / 2.0, Color("ffe14a"), 44, 2.5)
+	view.note("Chip will wait %d more word%s" % [board.bounty.left, "" if board.bounty.left == 1 else "s"],
+			view.size / 2.0 + Vector2(0, 48), Color.WHITE, 32, 2.5)
 
 
 func _stow(tile: Tile) -> void:
@@ -437,6 +453,7 @@ func _dodge_keyboard(keyboard_pixels: int) -> void:
 
 func _on_path_changed(path: Array) -> void:
 	treats.digging = view.digging
+	bounty_card.ready_to_fetch = not view.digging and board.would_fetch(view.word_path())
 	submit_button.text = "DIG" if view.digging else "SUBMIT"
 	if view.digging:
 		var picked := view.dig_marks.size()
@@ -490,6 +507,8 @@ func _label_bookmark() -> void:
 func _refresh_panel() -> void:
 	_label_bookmark()
 	treats.count = board.treats
+	bounty_card.text = Bounties.describe(board.bounty)
+	bounty_card.patience = float(board.bounty.left) / Bounties.PATIENCE
 	mascot.treating = board.treats >= Board.TREATS_FULL
 	level_label.text = "LEVEL %d" % board.level
 	level_meter.progress = float(board.level_points) / board.level_goal()

@@ -9,6 +9,7 @@
 [ext_resource type="FontFile" path="res://fonts/LilitaOne-Regular.ttf" id="8"]
 [ext_resource type="Script" path="res://scripts/treats.gd" id="9"]
 [ext_resource type="Script" path="res://scripts/full_screen_button.gd" id="10"]
+[ext_resource type="Script" path="res://scripts/bounty_card.gd" id="11"]
 [ext_resource type="Theme" path="res://scenes/theme.tres" id="6"]
 
 [sub_resource type="StyleBoxFlat" id="plate"]
@@ -271,6 +272,17 @@ offset_bottom = 790.0
 tooltip_text = "Full screen"
 focus_mode = 0
 script = ExtResource("10")
+
+[node name="Bounty" type="Control" parent="Stage"]
+unique_name_in_owner = true
+tooltip_text = "Do what Chip asks to earn bones"
+layout_mode = 0
+offset_left = 16.0
+offset_top = 648.0
+offset_right = 276.0
+offset_bottom = 688.0
+mouse_default_cursor_shape = 2
+script = ExtResource("11")
 
 [node name="Overlay" type="ColorRect" parent="."]
 unique_name_in_owner = true

@@ -7,6 +7,7 @@ extends RefCounted
 const Tile := preload("res://scripts/tile.gd")
 const Lexicon := preload("res://scripts/lexicon.gd")
 const BonusWords := preload("res://scripts/bonus_words.gd")
+const Bounties := preload("res://scripts/bounties.gd")
 const Kind := Tile.Kind
 
 enum Mode { CLASSIC, ACTION }
@@ -60,6 +61,7 @@ var lost := false
 var last_word := ""
 var echo_streak := 0
 var treats := 0
+var bounty := {}  ## What Chip wants fetched; see bounties.gd.
 
 var _burn_timer := 0.0
 var _spawn_timer := 0.0
@@ -77,6 +79,7 @@ func _init(p_lexicon: Lexicon, p_mode: Mode = Mode.CLASSIC, rng_seed: int = -1) 
 	_fill()
 	_ensure_playable()
 	_pick_bonus_word()
+	bounty = Bounties.deal(self)
 	_burn_timer = burn_period()
 	_spawn_timer = spawn_period()
 
@@ -94,7 +97,7 @@ func to_dict() -> Dictionary:
 	var data := {
 		version = SAVE_VERSION, mode = mode, seed = rng.seed, random = rng.state,
 		columns = columns.map(func(column: Array) -> Array: return column.map(_pack)),
-		stowed = _pack(stowed) if stowed else [],
+		stowed = _pack(stowed) if stowed else [], bounty = bounty.duplicate(),
 	}
 	for key: String in SAVED:
 		data[key] = get(key)
@@ -124,6 +127,10 @@ static func from_dict(p_lexicon: Lexicon, data: Dictionary) -> RefCounted:
 		board.stowed = _unpack(data.stowed)
 		if board.stowed == null:
 			return null
+	if data.has("bounty"):  # saves from before there were bounties keep the new board's one
+		if not Bounties.is_sound(data.bounty):
+			return null
+		board.bounty = data.bounty.duplicate()
 	board.columns = rebuilt
 	board.rng.seed = data.get("seed", 0)
 	board.rng.state = data.get("random", 0)
@@ -337,6 +344,7 @@ func play(path: Array) -> Dictionary:
 		word = word, points = points, bonus = 0, cleared = _snapshot(path), burned = [],
 		reward = Kind.NORMAL, reward_tile = null, new_fires = [], level_up = false, refreshed = false,
 		echo = echo_factor(echo_streak), flipped = [], chameleon = null, weave = weave_name(path), treat = false,
+		bounty = {}, bounty_swapped = false,
 	}
 	if word == bonus_word:
 		result.bonus = bonus_value()
@@ -346,10 +354,11 @@ func play(path: Array) -> Dictionary:
 	if word.length() >= TREAT_LENGTH and treats < TREATS_FULL:
 		treats += 1
 		result.treat = true
+	result.bounty = _work_on_bounty(word, path, result.weave, echo_streak > 0)
 	if points > best_word_points:
 		best_word_points = points
 		best_word = word
-	result.level_up = _add_points(points + result.bonus)
+	result.level_up = _add_points(points + result.bonus + result.bounty.get("points", 0))
 
 	# A fire already on the bottom row had to be used by this very word.
 	var old_fires := fires().filter(func(f: Tile) -> bool: return f not in path)
@@ -379,7 +388,28 @@ func play(path: Array) -> Dictionary:
 			result.new_fires.append(fire)
 	result.chameleon = _add_chameleon(arrivals)
 	result.refreshed = _ensure_playable()
+	if bounty.need <= 0 or bounty.left <= 0:  # dealt last, to suit the board the player will see
+		result.bounty_swapped = bounty.need > 0
+		bounty = Bounties.deal(self)
 	return result
+
+
+## Whether playing `path` now would finish the bounty.
+func would_fetch(path: Array) -> bool:
+	var word := spell(path)
+	return is_playable(path) and Bounties.matches(bounty, word, path, weave_name(path), echoes(word)) >= bounty.need
+
+
+## Counts a word towards the bounty. Finishing it returns {treats, points}: bones, and points
+## for any that don't fit in the meter.
+func _work_on_bounty(word: String, path: Array, weave: String, echo: bool) -> Dictionary:
+	bounty.need -= Bounties.matches(bounty, word, path, weave, echo)
+	bounty.left -= 1
+	if bounty.need > 0:
+		return {}
+	var fit := mini(Bounties.TREATS, TREATS_FULL - treats)
+	treats += fit
+	return { treats = fit, points = (Bounties.TREATS - fit) * Bounties.SPARE_POINTS }
 
 
 ## Moves a grid tile, burning or not, to the bookmark. It costs no turn, but the slot

@@ -264,6 +264,15 @@ func animate_word(result: Dictionary) -> void:
 		note(Tile.KIND_NAME[result.reward], spot, COLORS[result.reward][1], 44)
 		var cell := board.locate(result.reward_tile)
 		_burst(_cell_center(cell), COLORS[result.reward][1], 22)
+	if not result.bounty.is_empty():
+		var won := []
+		if result.bounty.treats > 0:
+			won.append("+%d bone%s" % [result.bounty.treats, "" if result.bounty.treats == 1 else "s"])
+		if result.bounty.points > 0:
+			won.append("+%d" % result.bounty.points)
+		note("FETCHED!  %s" % "  ".join(won), middle + Vector2(0, 100), Color("d8f04c"), 44, 2.0)
+	elif result.bounty_swapped:
+		note("Chip wants something else", middle + Vector2(0, 100), Color("d8f04c"), 32, 2.0)
 	if result.level_up:
 		note("LEVEL %d" % board.level, size / 2.0, Color("ffd23c"), 84)
 	for tile: Tile in result.flipped:
