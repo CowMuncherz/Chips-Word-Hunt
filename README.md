@@ -19,9 +19,12 @@ Wordbraid is a word puzzle game in the spirit of Bookworm. Link touching letters
 - **Make words** of three or more letters by dragging across touching tiles, then let go to play the word. Or tap the tiles one by one, then Submit. Tap the last letter again to take it off.
 - **Go long.** Words of 5, 6, 7 and 8 or more letters earn green, gold, sapphire and diamond tiles, which boost any word that uses them.
 - **Watch the fire.** Burning tiles eat down through their column. Use them in a word to put them out. Ignore one on the bottom row and the game is over.
+- **Weave tightly.** A word that turns three or more times, or packs four letters in a row into a 2x2 box, scores x1.25, or x1.5 for both. The arrows turn gold when you have it.
 - **Echo your last word.** Start with the same letter, or end in the same two, for a multiplier that builds up to x2.
 - **Bookmark a tile.** Drag any tile to the slot, even a burning one. To use it, tap the slot so it lights up, then spell with the other letters: with S saved, linking L-U-T makes LU[S]T. Tap it partway through a word to put the letter right there, and tap again to try another spot or stop using it.
-- **Stuck?** Tap the beagle for new letters, at the price of more fire.
+- **Time the chameleons.** From level 2, a two-color tile can appear that switches between two letters after every word, with the next one shown in its corner. Use it now, wait a turn, or bookmark it to lock in the letter it has.
+- **Feed the beagle.** Each word of five or more letters earns a bone. Four bones let the beagle dig up any three tiles, even burning ones, and swap them for new letters.
+- **Stuck?** Tap the beagle to change the whole board, at the price of more fire.
 
 **Classic** has no clock: fire moves after each word. In **Action** it burns in real time. Each mode keeps its own top ten, saved on your device.
 

@@ -16,6 +16,11 @@ const MIN_WORD := 3
 const BOTTOM_FUSE := 10.0
 const ECHO_STEP := 0.25
 const ECHO_MAX_STREAK := 4
+const WEAVE_TURNS := 3
+const WEAVE_STEP := 0.25
+const TREAT_LENGTH := 5  ## Words this long earn the beagle a treat...
+const TREATS_FULL := 4  ## ...and this many buy a dig...
+const DIG_TILES := 3  ## ...that swaps up to this many tiles.
 
 ## Letter: [frequency weight, dots]. Q always comes as "Qu".
 const LETTERS := {
@@ -25,6 +30,13 @@ const LETTERS := {
 	"F": [1.6, 2], "H": [2.5, 2], "K": [1.4, 2], "V": [1.2, 2], "W": [1.5, 2], "Y": [2.0, 2],
 	"J": [0.35, 3], "X": [0.35, 3], "Z": [0.4, 3], "Qu": [0.4, 3],
 }
+## Chameleon letters: both of a pair are useful, so neither is just a wait for the other.
+const PAIRS := {
+	"S": "R", "R": "S", "A": "E", "E": "A", "D": "T", "T": "D", "L": "N", "N": "L", "I": "O", "O": "I",
+}
+const CHAMELEON_LEVEL := 2  ## They start here...
+const CHAMELEON_PAIR_LEVEL := 5  ## ...and two can share the board from here.
+const CHAMELEON_CHANCE := 0.25
 const VOWELS := ["A", "E", "I", "O", "U"]
 const DOT_POINTS := [10, 30, 50, 80]
 const LENGTH_FACTOR := { 3: 2.0, 4: 3.2, 5: 5.0, 6: 7.5, 7: 11.0, 8: 15.0 }
@@ -47,6 +59,7 @@ var bonus_count := 0
 var lost := false
 var last_word := ""
 var echo_streak := 0
+var treats := 0
 
 var _burn_timer := 0.0
 var _spawn_timer := 0.0
@@ -113,6 +126,20 @@ func fires() -> Array:
 	return out
 
 
+func chameleons() -> Array:
+	var out := []
+	for column: Array in columns:
+		for tile: Tile in column:
+			if tile.alt != "":
+				out.append(tile)
+	return out
+
+
+func max_chameleons() -> int:
+	if level < CHAMELEON_LEVEL: return 0
+	return 1 if level < CHAMELEON_PAIR_LEVEL else 2
+
+
 ## Longest leading part of `path` that is still a legal chain.
 func trim_path(path: Array) -> Array:
 	var out := []
@@ -169,9 +196,50 @@ func echo_factor(streak: int) -> float:
 	return 1.0 + ECHO_STEP * mini(streak, ECHO_MAX_STREAK)
 
 
-## What the word would pay right now, echo included.
+## How tightly the word is woven: "ZIG-ZAG" if it changes direction three or more times,
+## "BOX" if four letters in a row fill a 2x2 block, both, or "". The bookmarked letter has
+## no place on the grid, so it is skipped.
+func weave_name(path: Array) -> String:
+	var spots := []
+	for tile: Tile in path:
+		var cell := locate(tile)
+		if cell.x >= 0:  # short columns sit half a tile lower
+			spots.append(Vector2(cell.x, cell.y + (0.5 if column_height(cell.x) == 7 else 0.0)))
+	var turns := 0
+	for i in range(2, spots.size()):
+		var before: Vector2 = spots[i - 1] - spots[i - 2]
+		var after: Vector2 = spots[i] - spots[i - 1]
+		# A run straight across has to wobble up and down, so that is not a turn.
+		if before != after and not (before.x != 0.0 and before.x == after.x):
+			turns += 1
+	var names := []
+	if turns >= WEAVE_TURNS:
+		names.append("ZIG-ZAG")
+	for i in range(4, spots.size() + 1):
+		if _is_box(spots.slice(i - 4, i)):
+			names.append("BOX")
+			break
+	return " ".join(names)
+
+
+static func _is_box(spots: Array) -> bool:
+	var x: float = spots.map(func(s: Vector2) -> float: return s.x).min()
+	var left: Array = spots.filter(func(s: Vector2) -> bool: return s.x == x)
+	var right: Array = spots.filter(func(s: Vector2) -> bool: return s.x == x + 1.0)
+	if left.size() != 2 or right.size() != 2:
+		return false
+	return absf(left[0].y - left[1].y) == 1.0 and absf(right[0].y - right[1].y) == 1.0 \
+			and absf(minf(left[0].y, left[1].y) - minf(right[0].y, right[1].y)) == 0.5
+
+
+static func weave_factor(weave: String) -> float:
+	return 1.0 + WEAVE_STEP * (0 if weave == "" else weave.split(" ").size())
+
+
+## What the word would pay right now, echo and weave included.
 func play_points(path: Array) -> int:
 	var factor := echo_factor(echo_streak + 1) if echoes(spell(path)) else 1.0
+	factor *= weave_factor(weave_name(path))
 	return int(roundf(word_points(path) * factor / 10.0)) * 10
 
 
@@ -203,13 +271,16 @@ func play(path: Array) -> Dictionary:
 	var result := {
 		word = word, points = points, bonus = 0, cleared = _snapshot(path), burned = [],
 		reward = Kind.NORMAL, reward_tile = null, new_fires = [], level_up = false, refreshed = false,
-		echo = echo_factor(echo_streak),
+		echo = echo_factor(echo_streak), flipped = [], chameleon = null, weave = weave_name(path), treat = false,
 	}
 	if word == bonus_word:
 		result.bonus = bonus_value()
 		bonus_count += 1
 		_pick_bonus_word()
 	words_played += 1
+	if word.length() >= TREAT_LENGTH and treats < TREATS_FULL:
+		treats += 1
+		result.treat = true
 	if points > best_word_points:
 		best_word_points = points
 		best_word = word
@@ -229,6 +300,9 @@ func play(path: Array) -> Dictionary:
 	if lost:
 		return result
 
+	result.flipped = chameleons()
+	for tile: Tile in result.flipped:
+		tile.flip()
 	if mode == Mode.CLASSIC:
 		result.burned = _burn(old_fires, arrivals)
 	_give_reward(reward_for_length(word.length()), arrivals, result)
@@ -238,6 +312,7 @@ func play(path: Array) -> Dictionary:
 			var fire: Tile = plain[rng.randi() % plain.size()]
 			fire.kind = Kind.FIRE
 			result.new_fires.append(fire)
+	result.chameleon = _add_chameleon(arrivals)
 	result.refreshed = _ensure_playable()
 	return result
 
@@ -251,9 +326,30 @@ func stow(tile: Tile) -> bool:
 	columns[cell.x].erase(tile)
 	stowed = tile
 	tile.fuse = -1.0
+	tile.alt = ""  # a saved chameleon keeps the letter it was showing
 	_fill()
 	_ensure_playable()
 	return true
+
+
+## Spends a full treat meter to swap up to three grid tiles, burning or not, for new plain
+## ones in the same places. It costs no turn. Returns {} if it isn't allowed.
+func dig(tiles: Array) -> Dictionary:
+	if lost or treats < TREATS_FULL or tiles.is_empty() or tiles.size() > DIG_TILES:
+		return {}
+	for i in tiles.size():
+		if locate(tiles[i]).x < 0 or tiles.find(tiles[i]) != i:
+			return {}
+	treats = 0
+	var result := { cleared = _snapshot(tiles), fresh = [], refreshed = false }
+	for item: Dictionary in result.cleared:
+		var tile := Tile.new("")
+		columns[item.cell.x][item.cell.y] = tile
+		while tile.letter in ["", item.tile.letter]:
+			tile.letter = _random_letter()
+		result.fresh.append(tile)
+	result.refreshed = _ensure_playable()
+	return result
 
 
 ## Every word made by slipping the bookmarked letter somewhere into `path`, as full paths,
@@ -286,6 +382,7 @@ func scramble() -> Array:
 	for column: Array in columns:
 		for tile: Tile in column:
 			tile.letter = ""
+			tile.alt = ""
 	for column: Array in columns:
 		for tile: Tile in column:
 			tile.letter = _random_letter()
@@ -359,7 +456,7 @@ func _burn(burning: Array, arrivals: Array) -> Array:
 func _light_top_tiles(count: int) -> Array:
 	var plain := []
 	for column: Array in columns:
-		if column[0].kind == Kind.NORMAL:
+		if column[0].kind == Kind.NORMAL and column[0].alt == "":
 			plain.append(column[0])
 	var lit := []
 	while lit.size() < count and not plain.is_empty():
@@ -392,7 +489,7 @@ func _give_reward(kind: Kind, arrivals: Array, result: Dictionary) -> void:
 	var pool := []
 	for column: Array in columns:
 		for tile: Tile in column:
-			if tile.kind == Kind.NORMAL and (tile in arrivals) == (kind == Kind.GREEN):
+			if tile.kind == Kind.NORMAL and tile.alt == "" and (tile in arrivals) == (kind == Kind.GREEN):
 				pool.append(tile)
 	if pool.is_empty():
 		return
@@ -400,6 +497,20 @@ func _give_reward(kind: Kind, arrivals: Array, result: Dictionary) -> void:
 	tile.kind = kind
 	result.reward = kind
 	result.reward_tile = tile
+
+
+## Now and then one of the new plain tiles gets a second letter. Its first letter stays as
+## drawn, so chameleons don't upset the mix of letters.
+func _add_chameleon(arrivals: Array) -> Tile:
+	if chameleons().size() >= max_chameleons() or rng.randf() >= CHAMELEON_CHANCE:
+		return null
+	var pool := arrivals.filter(func(t: Tile) -> bool:
+		return t.kind == Kind.NORMAL and t.letter in PAIRS and locate(t).x >= 0)
+	if pool.is_empty():
+		return null
+	var tile: Tile = pool[rng.randi() % pool.size()]
+	tile.alt = PAIRS[tile.letter]
+	return tile
 
 
 func _fill() -> Array:
@@ -461,6 +572,7 @@ func _ensure_playable() -> bool:
 		for column: Array in columns:
 			for tile: Tile in column:
 				tile.letter = _random_letter()
+				tile.alt = ""
 	return refreshed
 
 

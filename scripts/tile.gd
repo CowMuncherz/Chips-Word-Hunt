@@ -17,6 +17,8 @@ const KIND_NAME := {
 }
 
 var letter: String
+## Chameleon tiles only: the letter it turns into after the next word. Otherwise "".
+var alt := ""
 var kind: Kind = Kind.NORMAL:
 	set(value):
 		kind = value
@@ -28,6 +30,14 @@ var fuse: float = -1.0
 # Animation state, owned by board_view.gd.
 var y: float = NAN
 var vy: float = 0.0
+var turn: float = 0.0  ## Runs from 1 to 0 while a chameleon flips over.
+
+
+## Swaps a chameleon to its other letter.
+func flip() -> void:
+	var next := alt
+	alt = letter
+	letter = next
 
 
 func _init(p_letter: String) -> void:

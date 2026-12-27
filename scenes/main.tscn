@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/spool_shelf.gd" id="5"]
 [ext_resource type="Script" path="res://scripts/bookmark.gd" id="7"]
 [ext_resource type="FontFile" path="res://fonts/LilitaOne-Regular.ttf" id="8"]
+[ext_resource type="Script" path="res://scripts/treats.gd" id="9"]
 [ext_resource type="Theme" path="res://scenes/theme.tres" id="6"]
 
 [sub_resource type="StyleBoxFlat" id="plate"]
@@ -226,6 +227,17 @@ theme_override_styles/normal = SubResource("slot")
 text = "ECHO"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="Treats" type="Control" parent="Stage"]
+unique_name_in_owner = true
+tooltip_text = "Words of 5 or more letters earn bones. Fill the row to dig up 3 tiles"
+layout_mode = 0
+offset_left = 16.0
+offset_top = 692.0
+offset_right = 276.0
+offset_bottom = 738.0
+mouse_default_cursor_shape = 2
+script = ExtResource("9")
 
 [node name="NewGame" type="Button" parent="Stage"]
 unique_name_in_owner = true

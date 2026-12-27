@@ -1,0 +1,54 @@
+extends Control
+## The beagle's treat meter: a row of bones that fills up, then can be spent on a dig.
+
+signal pressed
+
+var full := 4
+var count := 0:
+	set(value):
+		if value > count:
+			_drop = 1.0
+		count = value
+var digging := false
+
+var _drop := 0.0  ## Runs from 1 to 0 while the newest bone falls into place.
+var _font: Font = preload("res://fonts/LilitaOne-Regular.ttf")
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		pressed.emit()
+
+
+func _process(delta: float) -> void:
+	_drop = maxf(_drop - delta * 2.5, 0.0)
+	queue_redraw()
+
+
+func _draw() -> void:
+	var ready := count >= full
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006)
+	draw_rect(Rect2(Vector2.ZERO, size), Color("4a2c18") if ready else Color("22120a"))
+	draw_rect(Rect2(Vector2.ZERO, size), Color("ffb41e").lerp(Color("fff0a8"), pulse) if ready else Color("8a5a30"),
+			false, 5.0 if ready else 3.0)
+	var room := size.x * 0.68
+	var gap := room / full
+	var zoom := minf(gap / 42.0, size.y / 32.0)
+	for i in full:
+		var at := Vector2(8.0 + gap * (i + 0.5), size.y / 2.0)
+		_draw_bone(at, zoom, Color("5c3c24"))
+		if i < count:
+			var falling := _drop if i == count - 1 else 0.0
+			_draw_bone(at - Vector2(0, size.y * 0.8 * falling * falling), zoom, Color(Color("fff1d0"), 1.0 - falling * 0.6))
+	var text := "STOP" if digging else "DIG!"
+	var font_size := int(clampf(minf(size.y * 0.46, (size.x - room) * 0.31), 16.0, 30.0))
+	var ink := Color("ffe14a") if ready else Color(1, 0.9, 0.7, 0.3)
+	draw_string(_font, Vector2(room + 4.0, size.y / 2.0 + font_size * 0.36), text, HORIZONTAL_ALIGNMENT_CENTER, size.x - room - 10.0, font_size, ink)
+
+
+func _draw_bone(at: Vector2, zoom: float, color: Color) -> void:
+	draw_set_transform(at, -0.4, Vector2.ONE * zoom)
+	draw_rect(Rect2(-11, -4, 22, 8), color)
+	for end: Vector2 in [Vector2(-12, -4.5), Vector2(-12, 4.5), Vector2(12, -4.5), Vector2(12, 4.5)]:
+		draw_circle(end, 5.5, color, true, -1.0, true)
+	draw_set_transform(Vector2.ZERO)

@@ -1,22 +1,32 @@
 extends Control
 ## The beagle who minds the board. Clicking it scrambles the letters.
 ##
-## Its frames come from assets/animations/mascot.mp4, cut out and packed into one sheet.
-## The clip's ends don't match, so it plays forwards then backwards to loop smoothly.
+## Its frames come from the clips in assets/animations, cut out and packed into sheets.
+## mascot.mp4's ends don't match, so it plays forwards then backwards to loop smoothly.
+## mascot-treat.mp4, for when a dig is ready, was trimmed to a stretch that loops as it is.
 
 signal pressed
 
 const SHEET := preload("res://assets/mascot/beagle.webp")
+const TREAT_SHEET := preload("res://assets/mascot/beagle_treat.webp")
 const FRAME := Vector2(224, 316)
 const SHEET_COLUMNS := 18
 const FRAMES := 96
+const TREAT_FRAMES := 71
 const FPS := 12.0
 const SILL := 44.0
 
 var worried := false
 var enabled := true
+## Bouncing with a bone, while there is a dig to use.
+var treating := false:
+	set(value):
+		if value != treating:
+			_clip_time = 0.0
+		treating = value
 
 var _time := 0.0
+var _clip_time := 0.0
 var _hop := 0.0
 
 @onready var _caption: Label = $ScrambleLabel
@@ -39,6 +49,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	_clip_time += delta
 	_hop = maxf(_hop - delta * 1.6, 0.0)
 	queue_redraw()
 
@@ -80,9 +91,10 @@ func _draw() -> void:
 	draw_set_transform(Vector2(left + drawn.x * 0.5, feet), 0.0, Vector2(1.0, 0.16))
 	draw_circle(Vector2.ZERO, drawn.x * 0.34, Color(0, 0, 0, 0.3), true, -1.0, true)
 	draw_set_transform(Vector2.ZERO)
-	draw_texture_rect_region(SHEET, Rect2(Vector2(left + shiver, feet - drawn.y - maxf(hop, 0.0)), drawn), _frame_rect())
+	draw_texture_rect_region(TREAT_SHEET if treating else SHEET, Rect2(Vector2(left + shiver, feet - drawn.y - maxf(hop, 0.0)), drawn), _frame_rect())
 
 
 func _frame_rect() -> Rect2:
-	var index := pingpong(floorf(_time * FPS), FRAMES - 1)
+	var index := floorf(_clip_time * FPS)
+	index = fmod(index, TREAT_FRAMES) if treating else pingpong(index, FRAMES - 1)
 	return Rect2(Vector2(int(index) % SHEET_COLUMNS, int(index) / SHEET_COLUMNS) * FRAME, FRAME)

@@ -6,6 +6,7 @@ const Lexicon := preload("res://scripts/lexicon.gd")
 const BoardView := preload("res://scripts/board_view.gd")
 const Mascot := preload("res://scripts/mascot.gd")
 const Bookmark := preload("res://scripts/bookmark.gd")
+const Treats := preload("res://scripts/treats.gd")
 const Tile := preload("res://scripts/tile.gd")
 const Layout := preload("res://scripts/layout.gd")
 const Decor := preload("res://scripts/decor.gd")
@@ -19,17 +20,23 @@ const HELP := """[b][color=#ffd23c]Making words[/color][/b]  Drag across [b]touc
 
 [b][color=#ffd23c]Bonus tiles[/color][/b]  Longer words earn tiles that boost any word using them: 5 letters [color=#8fe06a]green[/color], 6 [color=#ffd23c]gold[/color], 7 [color=#7ab4ff]sapphire[/color], 8+ [color=#d3f4fb]diamond[/color].
 
+[b][color=#ffd23c]Zig-zag[/color][/b]  Twisty words score more: x1.25 for [b]3 or more turns[/b], and x1.25 for 4 letters in a row that fill a [b]2x2 box[/b]. Do both for x1.5. The arrows turn [color=#ffc81e]gold[/color] when you have it. Running straight across doesn't count as turning.
+
 [b][color=#ffd23c]Echo[/color][/b]  Follow a word with one that [b]starts with the same letter[/b] or [b]ends in the same two letters[/b] and it pays x1.25, then x1.5, up to x2 as you keep it going.
 
 [b][color=#ffd23c]Bookmark[/color][/b]  Drag a tile to the bookmark to save it, even one on fire.
 
 [b][color=#ffd23c]Using it[/color][/b]  [b]Click the bookmark[/b] so it lights up, then spell with the other letters. With S saved, linking L-U-T makes LU[lb]S[rb]T. Click it partway through a word to put the letter right there. Click again to try another spot or to stop using it.
 
+[b][color=#ffd23c]Chameleon[/color][/b]  From level 2, a [color=#f5a8d6]two-color tile[/color] can appear. It switches between two letters after [b]every word[/b], and its corner shows the next one. Bookmark it to lock in the letter it has now.
+
 [b][color=#ffd23c]Fire[/color][/b]  [color=#ff8a4a]Fire tiles[/color] burn down their column. Use them in a word to put them out. If one is on the bottom row, use it in your [b]next word[/b] (Classic) or within [b]10 seconds[/b] (Action), or the game is over. Short words attract fire in Classic.
 
-[b][color=#ffd23c]Stuck?[/color][/b]  Click the beagle for new letters, but it brings a rush of fire.
+[b][color=#ffd23c]Treats[/color][/b]  Each word of [b]5 or more letters[/b] earns the beagle a bone. With 4 bones, click them, pick up to 3 tiles you don't want, even burning ones, and press DIG to swap them for new letters.
 
-[b][color=#ffd23c]Keys[/color][/b]  Enter submit   Space use bookmark   Backspace undo   Esc clear"""
+[b][color=#ffd23c]Stuck?[/color][/b]  Click the beagle to change the whole board, but it brings a rush of fire.
+
+[b][color=#ffd23c]Keys[/color][/b]  Enter submit   Space use bookmark   D dig   Backspace undo   Esc clear"""
 
 static var HELP_TOUCH := HELP.replace("Click", "Tap").replace("click", "tap").get_slice("\n\n[b][color=#ffd23c]Keys", 0)
 
@@ -42,6 +49,7 @@ static var HELP_TOUCH := HELP.replace("Click", "Tap").replace("click", "tap").ge
 @onready var view: BoardView = %BoardView
 @onready var mascot: Mascot = %Mascot
 @onready var bookmark: Bookmark = %Bookmark
+@onready var treats: Treats = %Treats
 @onready var bookmark_label: Label = %BookmarkLabel
 @onready var echo_label: Label = %Echo
 @onready var shelf: SpoolShelf = %SpoolShelf
@@ -83,6 +91,8 @@ func _ready() -> void:
 	view.bookmark = bookmark
 	bookmark.view = view
 	bookmark.pressed.connect(_on_bookmark_pressed)
+	treats.full = Board.TREATS_FULL
+	treats.pressed.connect(_on_treats_pressed)
 	submit_button.pressed.connect(submit)
 	clear_button.pressed.connect(view.clear)
 	mascot.pressed.connect(_on_mascot_pressed)
@@ -111,7 +121,12 @@ func start(mode: Mode) -> void:
 
 
 func submit() -> void:
-	if not playing or overlay.visible or view.path.is_empty():
+	if not playing or overlay.visible:
+		return
+	if view.digging:
+		_dig()
+		return
+	if view.path.is_empty():
 		return
 	var result := board.play(view.word_path())
 	if result.is_empty():
@@ -121,15 +136,41 @@ func submit() -> void:
 	view.animate_word(result)
 	mascot.cheer()
 	_refresh_panel()
+	if result.treat and board.treats == Board.TREATS_FULL:
+		view.note("The beagle can dig! Tap the bones", view.size / 2.0 + Vector2(0, -190), Color("ffe14a"), 38, 2.5)
 	if board.lost:
 		_finish()
 
 
+func _dig() -> void:
+	var result := board.dig(view.dig_marks)
+	if result.is_empty():
+		view.reject()
+		return
+	view.clear()
+	view.animate_dig(result)
+	mascot.cheer()
+	_refresh_panel()
+
+
+## A full meter starts a dig (or calls it off); otherwise say how to fill it.
+func _on_treats_pressed() -> void:
+	if not playing or overlay.visible:
+		return
+	if view.digging:
+		view.clear()
+	elif board.treats >= Board.TREATS_FULL:
+		view.start_digging()
+	else:
+		view.note("Spell 5+ letters to earn a bone", view.size / 2.0, Color("ffe14a"), 38)
+
+
 func _stow(tile: Tile) -> void:
+	var changing := tile.alt != ""
 	if board.stow(tile):
 		view.set_path([])
 		view.refill()
-		view.note("Saved! Tap it to use it", view.size / 2.0, Color("d9b0ff"), 44)
+		view.note("Locked in as %s! Tap it to use it" % tile.letter if changing else "Saved! Tap it to use it", view.size / 2.0, Color("d9b0ff"), 44)
 		_refresh_panel()
 	else:
 		view.reject()
@@ -137,7 +178,7 @@ func _stow(tile: Tile) -> void:
 
 ## Empty slot: put the selected tile away. Full slot: use its letter, or stop using it.
 func _on_bookmark_pressed() -> void:
-	if not playing or overlay.visible:
+	if not playing or overlay.visible or view.digging:
 		return
 	if board.stowed:
 		view.tap_bookmark()
@@ -146,7 +187,7 @@ func _on_bookmark_pressed() -> void:
 
 
 func _on_mascot_pressed() -> void:
-	if not playing or overlay.visible:
+	if not playing or overlay.visible or view.digging:
 		return
 	view.set_path([])
 	var lit := board.scramble()
@@ -169,6 +210,7 @@ func _process(delta: float) -> void:
 		var kept := board.trim_path(view.path)
 		if kept.size() != view.path.size():
 			view.set_path(kept)
+		view.check_marks()
 		_refresh_panel()
 	if board.lost:
 		_finish()
@@ -197,6 +239,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_SPACE:
 			if board.stowed:
 				_on_bookmark_pressed()
+		KEY_D:
+			_on_treats_pressed()
 		KEY_ESCAPE:
 			view.clear()
 		_:
@@ -249,6 +293,7 @@ func _relayout() -> void:
 
 	if board:
 		_fit_word()
+		_refresh_panel()
 	decor.board_rect = Rect2(stage.position + _layout.items.BoardView.position, Layout.BOARD_SIZE)
 	decor.logo_rect = Rect2(stage.position + _layout.logo.position, _layout.logo.size)
 	decor.braids = _layout.braids.map(_stretch_braid.bind(Vector2(units)))
@@ -312,6 +357,16 @@ func _dodge_keyboard(keyboard_pixels: int) -> void:
 # --- Panel --------------------------------------------------------------------
 
 func _on_path_changed(path: Array) -> void:
+	treats.digging = view.digging
+	submit_button.text = "DIG" if view.digging else "SUBMIT"
+	if view.digging:
+		var picked := view.dig_marks.size()
+		word_label.text = "PICK UP TO %d" % Board.DIG_TILES if picked == 0 else "%d OF %d PICKED" % [picked, Board.DIG_TILES]
+		_fit_word()
+		word_label.modulate = Color.WHITE
+		submit_button.disabled = picked == 0
+		clear_button.disabled = false
+		return
 	var full := view.word_path()
 	var good := board.is_playable(full)
 	if good:
@@ -353,13 +408,16 @@ func _label_bookmark() -> void:
 
 func _refresh_panel() -> void:
 	_label_bookmark()
+	treats.count = board.treats
+	mascot.treating = board.treats >= Board.TREATS_FULL
 	level_label.text = "LEVEL %d" % board.level
 	shelf.progress = float(board.level_points) / board.level_goal()
 	bonus_label.text = "%s  +%d" % [board.bonus_word, board.bonus_value()]
 	if board.last_word == "":
 		echo_label.text = "ECHO\n-"
 	else:
-		echo_label.text = "ECHO x%s\n%s...\n...%s" % [
+		var side_by_side := echo_label.size.x > echo_label.size.y * 2.5
+		echo_label.text = ("ECHO x%s\n%s...  or  ...%s" if side_by_side else "ECHO x%s\n%s...\n...%s") % [
 			board.echo_factor(board.echo_streak + 1), board.last_word[0], board.last_word.right(2)]
 	mascot.worried = board.fires().any(board.is_at_bottom)
 
@@ -408,7 +466,7 @@ func _finish() -> void:
 	playing = false
 	_ending = true  # the panel buttons wait, so a score is never skipped past
 	view.enabled = false
-	view.set_path([])
+	view.clear()
 	view.animate_doom()
 	_end_date = HighScores.today()
 	await get_tree().create_timer(1.4).timeout

@@ -36,6 +36,9 @@ func _initialize() -> void:
 	test_high_scores()
 	test_echo()
 	test_bookmark()
+	test_chameleon()
+	test_weave()
+	test_treats()
 	test_full_games()
 	print("%d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -46,6 +49,7 @@ func rig(board: Board, c: int, r: int, letters: Array) -> Array:
 	for column: Array in board.columns:
 		for t: Tile in column:
 			t.letter = "E"
+			t.alt = ""
 			t.kind = Kind.NORMAL
 	var path := []
 	for i in letters.size():
@@ -222,7 +226,7 @@ func test_layouts() -> void:
 			check(Rect2(Vector2.ZERO, page.size).encloses(rect), "%s: %s on the page" % [device, names[i]])
 			for k in range(i + 1, names.size()):
 				check(not rect.intersects(page.items[names[k]]), "%s: %s clear of %s" % [device, names[i], names[k]])
-		check(names.size() == 15, "every control placed")
+		check(names.size() == 16, "every control placed")
 
 
 func test_high_scores() -> void:
@@ -294,17 +298,123 @@ func test_bookmark() -> void:
 	check(res.word == "CARE" and b.stowed == null and b.fires().size() == res.new_fires.size(), "using it frees the slot")
 
 
+func test_weave() -> void:
+	var b := Board.new(lex, Board.Mode.CLASSIC, 17)
+	b.bonus_word = ""
+	var shapes := {
+		"straight down": [[[1, 0], [1, 1], [1, 2], [1, 3], [1, 4]], "", 1.0],
+		"straight across": [[[1, 3], [2, 3], [3, 3], [4, 3], [5, 3]], "", 1.0],
+		"slanted": [[[1, 1], [2, 1], [3, 2], [4, 2], [5, 3]], "", 1.0],
+		"steps": [[[2, 2], [3, 3], [3, 4], [4, 4], [4, 5]], "ZIG-ZAG", 1.25],
+		"box": [[[1, 1], [1, 2], [2, 2], [2, 1]], "BOX", 1.25],
+		"box, other way": [[[1, 2], [2, 2], [2, 1], [1, 1]], "BOX", 1.25],
+		"box after a tail": [[[4, 2], [3, 2], [3, 3], [2, 2], [2, 1]], "ZIG-ZAG BOX", 1.5],
+		"box from the right": [[[2, 1], [1, 1], [1, 2], [2, 2]], "BOX", 1.25],
+		"box, crossing over": [[[1, 1], [2, 1], [1, 2], [2, 2]], "BOX", 1.25],
+		"two by two, not level": [[[1, 1], [1, 2], [2, 2], [2, 3]], "", 1.0],
+		"zig-zag and box": [[[2, 2], [2, 3], [3, 3], [3, 4], [4, 4]], "ZIG-ZAG BOX", 1.5],
+		"three letters": [[[1, 1], [2, 1], [1, 2]], "", 1.0],
+	}
+	for shape: String in shapes:
+		rig(b, 0, 0, [])
+		var path: Array = shapes[shape][0].map(func(c: Array) -> Tile: return b.tile_at(Vector2i(c[0], c[1])))
+		check(b.trim_path(path).size() == path.size(), shape + " is a legal chain")
+		check(b.weave_name(path) == shapes[shape][1], "%s: %s" % [shape, b.weave_name(path)])
+		check(Board.weave_factor(b.weave_name(path)) == shapes[shape][2], shape + " factor")
+		path.reverse()
+		check(b.weave_name(path) == shapes[shape][1], shape + " backwards")
+	rig(b, 0, 0, [])
+	var care := [[1, 1, "C"], [1, 2, "A"], [2, 2, "R"], [2, 1, "E"]].map(func(c: Array) -> Tile:
+		var t := b.tile_at(Vector2i(c[0], c[1]))
+		t.letter = c[2]
+		return t)
+	check(b.play_points(care) == int(roundf(Board.word_points(care) * 0.125)) * 10, "box pays x1.25")
+	var shown := b.play_points(care)
+	var res := b.play(care)
+	check(res.points == shown and res.weave == "BOX", "played for what was shown")
+
+
+func test_treats() -> void:
+	var b := Board.new(lex, Board.Mode.CLASSIC, 18)
+	b.bonus_word = ""
+	check(not b.play(rig(b, 1, 0, ["C", "A", "R", "E"])).treat and b.treats == 0, "four letters earn no treat")
+	check(b.dig([b.tile_at(Vector2i(0, 0))]).is_empty(), "no digging without treats")
+	for i in Board.TREATS_FULL + 1:
+		var res := b.play(rig(b, 1, 0, ["B", "R", "A", "I", "D"]))
+		check(res.treat == (i < Board.TREATS_FULL) and b.treats == mini(i + 1, Board.TREATS_FULL), "treat %d" % i)
+	rig(b, 0, 0, [])
+	var cells := [Vector2i(0, 6), Vector2i(3, 2), Vector2i(6, 0), Vector2i(2, 2)]
+	var tiles := cells.map(b.tile_at)
+	tiles[0].kind = Kind.FIRE
+	tiles[1].kind = Kind.GOLD
+	tiles[2].letter = "S"; tiles[2].alt = "R"
+	check(b.dig(tiles).is_empty() and b.dig([]).is_empty() and b.dig([tiles[0], tiles[0]]).is_empty() and b.treats == 4, "one to three different tiles")
+	var above := b.tile_at(Vector2i(3, 1))
+	var words := b.words_played
+	var old := tiles.map(func(t: Tile) -> String: return t.letter)
+	var res := b.dig(tiles.slice(0, 3))
+	check(res.cleared.size() == 3 and b.treats == 0 and b.words_played == words, "dig spends the treats, not a turn")
+	for i in 3:
+		var t := b.tile_at(cells[i])
+		check(t != tiles[i] and t.kind == Kind.NORMAL and t.alt == "" and (res.refreshed or t.letter != old[i]), "tile %d swapped in place" % i)
+	check(b.tile_at(Vector2i(3, 1)) == above and b.fires().is_empty(), "nothing else moves, and the fire is out")
+	check(not b.find_word().is_empty(), "still playable")
+	b.treats = 4
+	b.lost = true
+	check(b.dig([above]).is_empty(), "not after the game is over")
+
+
+func test_chameleon() -> void:
+	for letter: String in Board.PAIRS:
+		check(Board.PAIRS[Board.PAIRS[letter]] == letter and letter in Board.LETTERS, "pair for " + letter)
+	for mode: Board.Mode in [Board.Mode.CLASSIC, Board.Mode.ACTION]:
+		var b := Board.new(lex, mode, 13)
+		b.bonus_word = ""
+		var path := rig(b, 0, 0, ["C", "A", "T"])
+		var tile := b.tile_at(Vector2i(4, 3))
+		tile.letter = "S"; tile.alt = "R"
+		var res := b.play(path)
+		check(tile.letter == "R" and tile.alt == "S" and res.flipped == [tile], "flips after a word")
+		b.play(rig_keep(b, 0, ["C", "A", "T"]))
+		check(tile.letter == "S", "and back again")
+		check(b.play([tile]).is_empty() and tile.letter == "S", "a rejected word doesn't flip it")
+		check(b.stow(b.tile_at(Vector2i(2, 2))) and tile.letter == "S", "nor does using the bookmark")
+		# used in a word, it counts as the letter it shows
+		path = rig_keep(b, 0, ["C", "A", "T"])
+		path[2].alt = "D"
+		check(b.play(path).word == "CAT", "plays as the letter showing")
+
+		b = Board.new(lex, mode, 14)
+		path = rig(b, 0, 0, ["C", "A", "T"])
+		tile = b.tile_at(Vector2i(4, 3))
+		tile.letter = "S"; tile.alt = "R"
+		b.stow(tile)
+		b.play(path)
+		check(b.stowed == tile and tile.letter == "S" and tile.alt == "", "bookmarking locks the letter")
+	var c := Board.new(lex, Board.Mode.CLASSIC, 15)
+	for column: Array in c.columns:
+		column[0].letter = "S"; column[0].alt = "R"
+	check(c._light_top_tiles(3).is_empty(), "never set alight")
+	c.scramble()
+	check(c.chameleons().is_empty(), "scramble clears them")
+	check([1, 2, 4, 5].map(func(l: int) -> int: c.level = l; return c.max_chameleons()) == [0, 1, 1, 2], "limits by level")
+
+
 ## A bot plays whole games; the board must stay consistent throughout.
 func test_full_games() -> void:
 	for length: int in [3, 5]:
 		var turns := []
 		var scores := []
+		var seen := 0
 		for s in 12:
 			var b := Board.new(lex, Board.Mode.CLASSIC, 100 + s)
 			while not b.lost and b.words_played < 150:
 				var path := b.find_word(length)
 				if path.is_empty():
 					path = b.find_word()
+				var before := {}
+				for t: Tile in b.chameleons():
+					before[t] = [t.letter, t.alt]
 				var res := b.play(path)
 				if res.is_empty():
 					check(false, "bot word accepted")
@@ -312,8 +422,18 @@ func test_full_games() -> void:
 				for c in 7:
 					if b.columns[c].size() != Board.column_height(c):
 						check(false, "column height")
+				if res.chameleon:
+					seen += 1
+				if b.chameleons().size() > b.max_chameleons():
+					check(false, "too many chameleons")
+				for t: Tile in b.chameleons():
+					if t.kind != Kind.NORMAL or Board.PAIRS.get(t.letter) != t.alt:
+						check(false, "chameleon stays plain and paired")
+					if not b.lost and (t != res.chameleon) != (before.get(t) == [t.alt, t.letter]):
+						check(false, "every older chameleon flips, the new one doesn't")
 				if not b.lost and b.find_word().is_empty():
 					check(false, "always a word to play")
 			turns.append(b.words_played)
 			scores.append(b.score)
-		print("bot (%d+ letters, ignores fire): turns %s, scores %s" % [length, turns, scores])
+		check(seen > 0, "chameleons turn up")
+		print("bot (%d+ letters, ignores fire): turns %s, scores %s, chameleons %d" % [length, turns, scores, seen])

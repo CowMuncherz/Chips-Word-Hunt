@@ -23,12 +23,18 @@ const COLORS := {
 	Kind.DIAMOND: [Color("d3f4fb"), Color("ffffff"), Color("ffffff"), Color(0.8, 1.0, 1.0, 0.85)],
 	Kind.FIRE: [Color("d8401c"), Color("ff9a3c"), Color("f2a06a"), Color(1.0, 0.35, 0.05, 0.7)],
 }
+## Chameleons: this face, with a corner in the second colour holding the next letter.
+const CHAMELEON := [Color("ea9fcb"), Color("ffd3ec"), Color("f6dfec"), Color(1.0, 0.55, 0.85, 0.45)]
+const CHAMELEON_CORNER := Color("17877f")
+const WOVEN := Color("ffc81e")  ## Arrows and message for a word with a weave bonus.
 const SELECTED := [Color("f8d592"), Color("fff0a8"), Color("fff8dc"), Color(1.0, 0.95, 0.7, 0.35)]
 
 var board: Board
 var path: Array = []  ## Chosen grid tiles, in order.
 var using_bookmark := false  ## The next word must include the bookmarked letter.
 var enabled := false
+var digging := false  ## Clicks pick tiles for the beagle to dig up instead of spelling.
+var dig_marks: Array = []
 var bookmark: Control  ## Dropping a dragged tile here stows it.
 
 var _boxes := {}
@@ -40,6 +46,7 @@ var _notes: Array = []  # {text, pos, age, color, size}
 var _time := 0.0
 var _shake := 0.0
 var _doom := 0.0
+var _met_chameleon := false  ## The first one in each game gets a word of explanation.
 var _drag_origin: Tile
 var _fits: Array = []  ## Ways the bookmarked letter completes `path`, best first.
 var _fit := 0  ## Which of them is showing.
@@ -54,6 +61,7 @@ func _ready() -> void:
 	for kind: int in COLORS:
 		_boxes[kind] = _make_boxes(COLORS[kind])
 	_boxes["selected"] = _make_boxes(SELECTED)
+	_boxes["chameleon"] = _make_boxes(CHAMELEON)
 
 
 func show_board(p_board: Board) -> void:
@@ -62,6 +70,7 @@ func show_board(p_board: Board) -> void:
 	_sparks.clear()
 	_notes.clear()
 	_doom = 0.0
+	_met_chameleon = false
 	clear()
 	refill()
 
@@ -105,11 +114,42 @@ func fit_label() -> String:
 
 func clear() -> void:
 	using_bookmark = false
+	digging = false
+	dig_marks = []
 	set_path([])
 
 
+func start_digging() -> void:
+	clear()
+	_drag_origin = null
+	_dragged = false
+	_unselect = null
+	digging = true
+	path_changed.emit(path)
+
+
+func _toggle_mark(tile: Tile) -> void:
+	if tile in dig_marks:
+		dig_marks.erase(tile)
+	elif tile and dig_marks.size() < Board.DIG_TILES:
+		dig_marks.append(tile)
+	elif tile:
+		reject()
+	path_changed.emit(path)
+
+
+## Forgets marked tiles that have burned away.
+func check_marks() -> void:
+	if digging:
+		dig_marks = dig_marks.filter(func(t: Tile) -> bool: return board.locate(t).x >= 0)
+		path_changed.emit(path)
+
+
 func undo() -> void:
-	if not path.is_empty():
+	if digging:
+		dig_marks.pop_back()
+		path_changed.emit(path)
+	elif not path.is_empty():
 		set_path(path.slice(0, -1))
 
 
@@ -138,12 +178,14 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
 			clear()
+		elif event.button_index == MOUSE_BUTTON_LEFT and digging:
+			_toggle_mark(board.tile_at(_cell_at(event.position)))
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			_dragged = false
 			_unselect = null
 			_drag_origin = board.tile_at(_cell_at(event.position))
 			_press(_drag_origin)
-	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+	elif event is InputEventMouseMotion and not digging and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		bookmark.drop_hint = _drag_origin != null and _over_bookmark(event.position)
 		var cell := _cell_at(event.position)
 		var tile := board.tile_at(cell)
@@ -208,8 +250,12 @@ func animate_word(result: Dictionary) -> void:
 		_add_ghost(item, false)
 		middle += _cell_center(item.cell) / on_grid.size()
 	note("+%d" % result.points, middle, Color("fff3b0"), 52)
+	var above := middle + Vector2(0, -58)
 	if result.echo > 1.0:
-		note("ECHO x%s" % result.echo, middle + Vector2(0, -58), Color("e6b8ff"), 36)
+		note("ECHO x%s" % result.echo, above, Color("e6b8ff"), 36)
+		above.y -= 42
+	if result.weave != "":
+		note("%s x%s" % [result.weave, Board.weave_factor(result.weave)], above, WOVEN, 36)
 	if result.bonus:
 		note("BONUS WORD  +%d" % result.bonus, middle + Vector2(0, 56), Color("8df0ff"), 40)
 	if result.reward_tile:
@@ -219,9 +265,29 @@ func animate_word(result: Dictionary) -> void:
 		_burst(_cell_center(cell), COLORS[result.reward][1], 22)
 	if result.level_up:
 		note("LEVEL %d" % board.level, size / 2.0, Color("ffd23c"), 84)
+	for tile: Tile in result.flipped:
+		if tile.alt != "":
+			tile.turn = 1.0
+	if result.chameleon and result.chameleon.alt != "":
+		_burst(_cell_center(board.locate(result.chameleon)), CHAMELEON[1], 18)
+		if not _met_chameleon:
+			_met_chameleon = true
+			note("Chameleon tile!", size / 2.0 + Vector2(0, 170), CHAMELEON[1], 48, 3.5)
+			note("It switches letters after every word", size / 2.0 + Vector2(0, 216), Color.WHITE, 32, 3.5)
 	if result.refreshed:
 		note("No words left: fresh letters!", size / 2.0 + Vector2(0, 90), Color.WHITE, 36)
 	animate_fire(result)
+
+
+func animate_dig(result: Dictionary) -> void:
+	for item: Dictionary in result.cleared:
+		_add_ghost(item, false)
+		_burst(_cell_center(item.cell), Color("a8703c"), 24)
+	for tile: Tile in result.fresh:  # they turn up in place rather than falling in
+		var cell := board.locate(tile)
+		tile.y = _column_top(cell.x) + cell.y * TILE
+	if result.refreshed:
+		note("No words left: fresh letters!", size / 2.0 + Vector2(0, 90), Color.WHITE, 36)
 
 
 func animate_fire(result: Dictionary) -> void:
@@ -248,14 +314,28 @@ func reject() -> void:
 	_shake = 0.6
 
 
-func note(text: String, pos: Vector2, color: Color, font_size: int) -> void:
-	_notes.append({ text = text, pos = pos, age = 0.0, color = color, size = font_size })
+func note(text: String, pos: Vector2, color: Color, font_size: int, life := 1.5) -> void:
+	pos.y = _free_height(pos.y, font_size)
+	_notes.append({ text = text, pos = pos, age = 0.0, color = color, size = font_size, life = life })
+
+
+## The nearest height to `y` where a message won't cover one that is still showing.
+func _free_height(y: float, font_size: int) -> float:
+	var showing := _notes.filter(func(n: Dictionary) -> bool: return n.age < n.life * 0.65)
+	for step in 60:
+		for side: float in [1.0, -1.0]:
+			var spot := y + side * step * 8.0
+			if step > 0 and (spot < 120.0 or spot > size.y - 24.0):
+				continue
+			if not showing.any(func(n: Dictionary) -> bool: return absf(n.pos.y - spot) < (n.size + font_size) * 0.5):
+				return spot
+	return y
 
 
 func _add_ghost(item: Dictionary, burned: bool) -> void:
 	var tile: Tile = item.tile
 	var pos := _cell_center(item.cell)
-	_ghosts.append({ letter = tile.letter, kind = tile.kind, pos = pos, age = 0.0, burned = burned })
+	_ghosts.append({ letter = tile.letter, alt = tile.alt, kind = tile.kind, pos = pos, age = 0.0, burned = burned })
 	_burst(pos, Color("ff7a1a") if burned else Color("ffe9a0"), 14 if burned else 7)
 
 
@@ -289,6 +369,7 @@ func _process(delta: float) -> void:
 		for c in Board.COLUMNS:
 			for r in board.columns[c].size():
 				var tile: Tile = board.columns[c][r]
+				tile.turn = maxf(tile.turn - delta / 0.5, 0.0)
 				var target: float = _column_top(c) + r * TILE
 				if tile.y < target:
 					tile.vy += GRAVITY * delta
@@ -304,7 +385,7 @@ func _process(delta: float) -> void:
 		s.pos += s.vel * delta
 	_ghosts = _ghosts.filter(func(g: Dictionary) -> bool: return g.age < 0.35)
 	_sparks = _sparks.filter(func(s: Dictionary) -> bool: return s.age < s.life)
-	_notes = _notes.filter(func(n: Dictionary) -> bool: return n.age < 1.5)
+	_notes = _notes.filter(func(n: Dictionary) -> bool: return n.age < n.life)
 	queue_redraw()
 
 
@@ -339,15 +420,24 @@ func _draw() -> void:
 	for c in Board.COLUMNS:
 		for tile: Tile in board.columns[c]:
 			var center := origin + Vector2((c + 0.5) * TILE, tile.y + TILE / 2.0)
-			if tile.kind == Kind.NORMAL and tile not in path:
+			if tile.kind == Kind.NORMAL and tile.alt == "" and tile not in path:
 				_draw_tile(self, center, tile.letter, tile.kind, false)
 			else:
 				special.append([tile, center])
 	for entry: Array in special:  # glowing tiles go on top of plain ones
-		_draw_tile(self, entry[1], entry[0].letter, entry[0].kind, entry[0] in path)
+		var tile: Tile = entry[0]
+		if tile.alt == "":
+			_draw_tile(self, entry[1], tile.letter, tile.kind, tile in path)
+			continue
+		var old_side := tile.turn > 0.5  # halfway through a flip the new letter comes round
+		_draw_tile(self, entry[1], tile.alt if old_side else tile.letter, tile.kind, tile in path, 1.0, Color.WHITE,
+				tile.letter if old_side else tile.alt, maxf(absf(cos(tile.turn * PI)), 0.04))
 	for entry: Array in special:
 		if entry[0].kind == Kind.FIRE:
 			_draw_fire(self, entry[0], entry[1])
+	for tile: Tile in dig_marks:
+		_draw_paw(origin + _cell_center(board.locate(tile)))
+	var link := WOVEN if board.weave_name(path) != "" else Color("18e02c")
 	var from: Tile = null
 	var via_bookmark := false
 	for tile: Tile in (path if _fits.is_empty() else _fits[_fit]):
@@ -356,7 +446,7 @@ func _draw() -> void:
 			continue
 		if from:  # a violet arrow marks where the bookmarked letter slips in
 			_draw_arrow(origin + _cell_center(board.locate(from)), origin + _cell_center(board.locate(tile)),
-					Color("c88bff") if via_bookmark else Color("18e02c"))
+					Color("c88bff") if via_bookmark else link)
 		from = tile
 		via_bookmark = false
 	for g: Dictionary in _ghosts:
@@ -364,7 +454,7 @@ func _draw() -> void:
 		var tint := Color(1, 1, 1, 1.0 - t)
 		if g.burned:
 			tint = Color(1.0 - t * 0.7, 0.6 - t * 0.5, 0.3 - t * 0.3, 1.0 - t)
-		_draw_tile(self, g.pos, g.letter, g.kind, not g.burned, (1.0 - 0.5 * t) if g.burned else (1.0 + 0.35 * t), tint)
+		_draw_tile(self, g.pos, g.letter, g.kind, not g.burned, (1.0 - 0.5 * t) if g.burned else (1.0 + 0.35 * t), tint, g.alt)
 	draw_set_transform(Vector2.ZERO)
 	for s: Dictionary in _sparks:
 		var left: float = 1.0 - s.age / s.life
@@ -382,11 +472,14 @@ func draw_tile_on(on: CanvasItem, center: Vector2, tile: Tile) -> void:
 		_draw_fire(on, tile, center)
 
 
-func _draw_tile(on: CanvasItem, center: Vector2, letter: String, kind: int, selected: bool, zoom := 1.0, tint := Color.WHITE) -> void:
+func _draw_tile(on: CanvasItem, center: Vector2, letter: String, kind: int, selected: bool, zoom := 1.0,
+		tint := Color.WHITE, alt := "", squash := 1.0) -> void:
 	# Selecting a special tile brightens it but keeps its colour readable.
 	var boxes: Array = _boxes["selected"] if selected and kind == Kind.NORMAL else _boxes[kind]
+	if alt != "":
+		boxes = _boxes["chameleon"]
 	var ci := on.get_canvas_item()
-	on.draw_set_transform(center, 0.0, Vector2.ONE * zoom)
+	on.draw_set_transform(center, 0.0, Vector2(zoom * squash, zoom))
 	var half := TILE / 2.0
 	if tint == Color.WHITE:
 		if boxes[2]:
@@ -396,7 +489,7 @@ func _draw_tile(on: CanvasItem, center: Vector2, letter: String, kind: int, sele
 	else:
 		on.draw_rect(Rect2(-half + 2, -half + 2, TILE - 4, TILE - 4), boxes[0].bg_color * tint)
 		on.draw_rect(Rect2(-half + 8, -half + 7, TILE - 18, TILE - 18), boxes[1].bg_color * tint)
-	if selected and kind != Kind.NORMAL:
+	if selected and (kind != Kind.NORMAL or alt != ""):
 		on.draw_rect(Rect2(-half + 8, -half + 7, TILE - 18, TILE - 18), Color(1, 1, 1, 0.22 * tint.a))
 
 	var ink := Color("1d150b")
@@ -406,11 +499,23 @@ func _draw_tile(on: CanvasItem, center: Vector2, letter: String, kind: int, sele
 	var font_size := LETTER_SIZE if letter.length() == 1 else 44
 	var width := _font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var base := Vector2(-width / 2.0 - 2.0, font_size * 0.33)
+	if alt != "":
+		base += Vector2(-8, 8)  # make room for the corner
+		_draw_corner(on, alt, tint)
 	if selected:  # white on pale needs an edge to stay legible
 		on.draw_string_outline(_font, base, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 7, Color(Color("a06a1c"), tint.a))
 	on.draw_string(_font, base, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
 	_draw_dots(on, Board.dots(letter), Color(Color("7a4a10"), tint.a) if selected else ink)
 	on.draw_set_transform(Vector2.ZERO)
+
+
+## The folded-over corner of a chameleon, showing the letter it turns into next.
+func _draw_corner(on: CanvasItem, letter: String, tint: Color) -> void:
+	on.draw_colored_polygon(PackedVector2Array([
+		Vector2(-17, -38), Vector2(31, -38), Vector2(35, -34), Vector2(35, 14),
+	]), CHAMELEON_CORNER * tint)
+	var width := _title_font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+	on.draw_string(_title_font, Vector2(19.0 - width / 2.0, -11), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, tint)
 
 
 func _draw_dots(on: CanvasItem, count: int, ink: Color) -> void:
@@ -421,6 +526,15 @@ func _draw_dots(on: CanvasItem, count: int, ink: Color) -> void:
 		on.draw_circle(at - Vector2(9, 0), 2.8, ink, true, -1.0, true)
 	if count >= 3:
 		on.draw_circle(at - Vector2(4.5, 8), 2.8, ink, true, -1.0, true)
+
+
+## Marks a tile the beagle is about to dig up.
+func _draw_paw(center: Vector2) -> void:
+	draw_rect(Rect2(center - Vector2.ONE * (TILE / 2.0 - 2), Vector2.ONE * (TILE - 4)), Color(0.2, 0.09, 0.03, 0.55))
+	for layer: Array in [[4.0, Color("2a1206")], [0.0, Color("fff1d0")]]:
+		draw_circle(center + Vector2(0, 12), 16.0 + layer[0], layer[1], true, -1.0, true)
+		for toe: Vector2 in [Vector2(-22, -4), Vector2(-9, -18), Vector2(9, -18), Vector2(22, -4)]:
+			draw_circle(center + toe, 7.5 + layer[0], layer[1], true, -1.0, true)
 
 
 func _draw_arrow(from: Vector2, to: Vector2, color: Color) -> void:
@@ -462,7 +576,7 @@ func _draw_fire(on: CanvasItem, tile: Tile, center: Vector2) -> void:
 
 
 func _draw_note(n: Dictionary) -> void:
-	var t: float = n.age / 1.5
+	var t: float = n.age / n.life
 	var fade := 1.0 - smoothstep(0.65, 1.0, t)
 	var width := _title_font.get_string_size(n.text, HORIZONTAL_ALIGNMENT_LEFT, -1, n.size).x
 	var x := clampf(n.pos.x - width / 2.0, 10.0, maxf(size.x - width - 10.0, 10.0))
