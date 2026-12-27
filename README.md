@@ -2,13 +2,13 @@
 
 # Chip's Word Hunt
 
-<a href="https://cowmuncherz.github.io/WordBraid/"><img src="docs/play.svg" width="520" alt="Play Chip's Word Hunt now"></a>
+<a href="https://cowmuncherz.github.io/Chips-Word-Hunt/"><img src="docs/play.svg" width="520" alt="Play Chip's Word Hunt now"></a>
 
-# [▶ Click here to play Chip's Word Hunt](https://cowmuncherz.github.io/WordBraid/)
+# [▶ Click here to play Chip's Word Hunt](https://cowmuncherz.github.io/Chips-Word-Hunt/)
 
 Free, in your browser. Works on iPhone, Android, tablets and PC, with nothing to install.
 
-<a href="https://cowmuncherz.github.io/WordBraid/"><img src="docs/screenshot.png" width="760" alt="Chip's Word Hunt on a tablet and a phone, with the word LUTE linked across four tiles"></a>
+<a href="https://cowmuncherz.github.io/Chips-Word-Hunt/"><img src="docs/screenshot.png" width="760" alt="Chip's Word Hunt on a tablet and a phone, with the word LUTE linked across four tiles"></a>
 
 </div>
 
