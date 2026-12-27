@@ -15,7 +15,7 @@ const Mode := Board.Mode
 
 const MODE_NAME := { Mode.CLASSIC: "Classic", Mode.ACTION: "Action" }
 
-const HELP := """[b][color=#ffd23c]Making words[/color][/b]  Click or drag across [b]touching tiles[/b] to link them into a word of 3 or more letters. Click the last tile again, or SUBMIT, to play it. More dots on a tile means more points.
+const HELP := """[b][color=#ffd23c]Making words[/color][/b]  Drag across [b]touching tiles[/b] to spell a word of 3 or more letters, and let go to play it. Or click them one by one, then click the last tile again or SUBMIT. More dots on a tile means more points.
 
 [b][color=#ffd23c]Bonus tiles[/color][/b]  Longer words earn tiles that boost any word using them: 5 letters [color=#8fe06a]green[/color], 6 [color=#ffd23c]gold[/color], 7 [color=#7ab4ff]sapphire[/color], 8+ [color=#d3f4fb]diamond[/color].
 

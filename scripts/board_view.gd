@@ -40,6 +40,7 @@ var _time := 0.0
 var _shake := 0.0
 var _doom := 0.0
 var _drag_origin: Tile
+var _dragged := false  ## This press has swept across tiles, so letting go plays the word.
 
 
 func _ready() -> void:
@@ -77,14 +78,20 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and not event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			if _drag_origin and _over_bookmark(event.position):
+			if event.canceled:
+				pass  # the phone took over the touch (a call, a system gesture): keep the letters
+			elif _drag_origin and _over_bookmark(event.position):
 				stow_requested.emit(_drag_origin)
+			elif _dragged and board.is_playable(path):
+				submit_requested.emit()
 			_drag_origin = null
+			_dragged = false
 			bookmark.drop_hint = false
 	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
 			set_path([])
 		elif event.button_index == MOUSE_BUTTON_LEFT:
+			_dragged = false
 			_drag_origin = board.tile_at(_cell_at(event.position))
 			press(_drag_origin)
 	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
@@ -121,8 +128,10 @@ func _drag_over(tile: Tile) -> void:
 	if path.is_empty():
 		set_path([tile])
 	elif path.size() >= 2 and tile == path[-2]:
+		_dragged = true
 		undo()
 	elif tile not in path and _can_extend(tile):
+		_dragged = true
 		set_path(path + [tile])
 
 

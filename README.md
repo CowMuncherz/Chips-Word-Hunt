@@ -16,7 +16,7 @@ Wordbraid is a word puzzle game in the spirit of Bookworm. Link touching letters
 
 ## How to play
 
-- **Make words** of three or more letters by tapping or dragging across touching tiles. Tap the last tile again, or Submit, to play the word.
+- **Make words** of three or more letters by dragging across touching tiles, then let go to play the word. Or tap the tiles one by one, then tap the last one again or Submit.
 - **Go long.** Words of 5, 6, 7 and 8 or more letters earn green, gold, sapphire and diamond tiles, which boost any word that uses them.
 - **Watch the fire.** Burning tiles eat down through their column. Use them in a word to put them out. Ignore one on the bottom row and the game is over.
 - **Echo your last word.** Start with the same letter, or end in the same two, for a multiplier that builds up to x2.
