@@ -56,7 +56,7 @@ static func _landscape() -> Dictionary:
 			Mascot = Rect2(16, 446, 148, 240),
 			BookmarkLabel = Rect2(168, 442, 112, 22), Bookmark = Rect2(170, 466, 108, 108),
 			Echo = Rect2(170, 582, 108, 104), Treats = Rect2(16, 692, 260, 46),
-			NewGame = Rect2(16, 744, 200, 46), Help = Rect2(224, 744, 52, 46),
+			NewGame = Rect2(16, 744, 140, 46), FullScreen = Rect2(164, 744, 52, 46), Help = Rect2(224, 744, 52, 46),
 		},
 		fonts = { Score = 36, Word = 26, Submit = 30, Bonus = 24, Echo = 20, NewGame = 22 },
 		logo = Rect2(16, 8, 260, 128),
@@ -75,7 +75,7 @@ static func _wide() -> Dictionary:
 			Level = Rect2(16, 224, 296, 28), PawMeter = Rect2(16, 254, 296, 58),
 			BonusTitle = Rect2(16, 334, 296, 24), Bonus = Rect2(16, 360, 296, 58),
 			Echo = Rect2(16, 434, 296, 124), Treats = Rect2(16, 574, 296, 108),
-			NewGame = Rect2(16, 700, 200, 84), Help = Rect2(228, 700, 84, 84),
+			NewGame = Rect2(16, 700, 112, 84), FullScreen = Rect2(140, 700, 76, 84), Help = Rect2(228, 700, 84, 84),
 			Word = Rect2(332, 16, 296, 70),
 			Submit = Rect2(332, 98, 296, 120), Clear = Rect2(332, 230, 296, 74),
 			BookmarkLabel = Rect2(332, 330, 296, 26), Bookmark = Rect2(416, 360, 128, 128),
@@ -102,8 +102,8 @@ static func _portrait(height: float) -> Dictionary:
 	return {
 		size = Vector2(720, height),
 		items = {
-			Score = Rect2(290, top + 8, 190, 60),
-			NewGame = Rect2(490, top + 8, 134, 60), Help = Rect2(634, top + 8, 62, 60),
+			Score = Rect2(290, top + 8, 160, 60),
+			NewGame = Rect2(458, top + 8, 100, 60), FullScreen = Rect2(566, top + 8, 62, 60), Help = Rect2(636, top + 8, 60, 60),
 			Level = Rect2(290, top + 70, 406, 26), PawMeter = Rect2(290, top + 96, 406, 58),
 			BonusTitle = Rect2(24, bonus, 170, 44), Bonus = Rect2(204, bonus, 492, 44),
 			BoardView = Rect2(Vector2(24, board), BOARD_SIZE),

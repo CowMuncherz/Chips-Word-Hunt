@@ -15,6 +15,7 @@ const HighScores := preload("res://scripts/high_scores.gd")
 const CloudScores := preload("res://scripts/cloud_scores.gd")
 const SavedGame := preload("res://scripts/saved_game.gd")
 const ScreenWake := preload("res://scripts/screen_wake.gd")
+const FullScreenButton := preload("res://scripts/full_screen_button.gd")
 const Mode := Board.Mode
 
 const AUTOSAVE_EVERY := 5.0  ## Action moves on between words too, so it also saves on the clock.
@@ -64,6 +65,7 @@ static var HELP_TOUCH := HELP.replace("Click", "Tap").replace("click", "tap").ge
 @onready var level_label: Label = %Level
 @onready var bonus_label: Label = %Bonus
 @onready var submit_button: Button = %Submit
+@onready var full_screen_button: FullScreenButton = %FullScreen
 @onready var overlay: Control = %Overlay
 @onready var card_title: Label = %CardTitle
 @onready var card_body: RichTextLabel = %CardBody
@@ -355,6 +357,8 @@ func _relayout() -> void:
 	var units := Vector2i((pixels / _screen_scale).ceil())
 	if window.content_scale_size != units:
 		window.content_scale_size = units
+	if not full_screen_button.visible:  # the menu button takes its place
+		_layout.items.NewGame = _layout.items.NewGame.merge(_layout.items.FullScreen)
 	stage.size = _layout.size
 	stage.position = ((safe.position + (safe.size - stage.size * _screen_scale) / 2.0) / _screen_scale).round()
 	for item: String in _layout.items:
