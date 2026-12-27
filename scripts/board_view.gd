@@ -44,6 +44,7 @@ var _drag_origin: Tile
 var _fits: Array = []  ## Ways the bookmarked letter completes `path`, best first.
 var _fit := 0  ## Which of them is showing.
 var _bookmark_at := -1  ## How many letters were chosen when the player asked for the bookmark.
+var _unselect: Tile  ## The last letter, pressed again: lifting without a drag takes it off.
 var _dragged := false  ## This press has swept across tiles, so letting go plays the word.
 
 
@@ -128,6 +129,9 @@ func _gui_input(event: InputEvent) -> void:
 					stow_requested.emit(_drag_origin)
 			elif _dragged and board.is_playable(word_path()):
 				submit_requested.emit()
+			elif _unselect and not _dragged and board.tile_at(_cell_at(event.position)) == _unselect:
+				undo()
+			_unselect = null
 			_drag_origin = null
 			_dragged = false
 			bookmark.drop_hint = false
@@ -136,6 +140,7 @@ func _gui_input(event: InputEvent) -> void:
 			clear()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			_dragged = false
+			_unselect = null
 			_drag_origin = board.tile_at(_cell_at(event.position))
 			_press(_drag_origin)
 	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
@@ -155,10 +160,7 @@ func _press(tile: Tile) -> void:
 		return
 	var i := path.find(tile)
 	if i >= 0 and i == path.size() - 1:
-		if path.size() == 1:
-			set_path([])
-		else:
-			submit_requested.emit()
+		_unselect = tile  # decided on release, so a drag can carry on from here instead
 	elif i >= 0:
 		set_path(path.slice(0, i + 1))
 	elif _can_extend(tile):
