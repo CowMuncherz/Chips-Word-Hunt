@@ -6,6 +6,7 @@ const Tile := preload("res://scripts/tile.gd")
 const Lexicon := preload("res://scripts/lexicon.gd")
 const Layout := preload("res://scripts/layout.gd")
 const HighScores := preload("res://scripts/high_scores.gd")
+const SavedGame := preload("res://scripts/saved_game.gd")
 const BonusWords := preload("res://scripts/bonus_words.gd")
 const Kind := Tile.Kind
 
@@ -39,6 +40,7 @@ func _initialize() -> void:
 	test_chameleon()
 	test_weave()
 	test_treats()
+	test_saving()
 	test_full_games()
 	print("%d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -296,6 +298,51 @@ func test_bookmark() -> void:
 	check(b.trim_path([path[0], fire, far]).size() == 2, "bookmark is not a bridge")
 	var res := b.play(care)
 	check(res.word == "CARE" and b.stowed == null and b.fires().size() == res.new_fires.size(), "using it frees the slot")
+
+
+func test_saving() -> void:
+	var path := "user://test_saved_game.cfg"
+	DirAccess.remove_absolute(path)
+	var file := SavedGame.new(path)
+	check(not file.exists() and file.read(lex) == null, "nothing saved at first")
+	for mode: Board.Mode in [Board.Mode.CLASSIC, Board.Mode.ACTION]:
+		var b := Board.new(lex, mode, 40 + mode)
+		for i in 12:
+			b.play(b.find_word(4) if not b.find_word(4).is_empty() else b.find_word())
+			for fire: Tile in b.fires():
+				fire.kind = Kind.GREEN  # keep the game alive
+		b.tile_at(Vector2i(3, 3)).kind = Kind.FIRE
+		b.tile_at(Vector2i(2, 4)).kind = Kind.SAPPHIRE
+		b.tile_at(Vector2i(2, 4)).resist = 2
+		b.tile_at(Vector2i(4, 4)).kind = Kind.NORMAL
+		b.tile_at(Vector2i(4, 4)).letter = "S"; b.tile_at(Vector2i(4, 4)).alt = "R"
+		b.stow(b.tile_at(Vector2i(6, 6)))
+		b.treats = 3
+		b.tick(0.5)
+		check(file.write(b, "2026-12-27"), "saves")
+		var again := SavedGame.new(path)
+		check(again.exists() and again.is_same_game(b) and not again.is_same_game(Board.new(lex, mode, 99)), "knows which game it is")
+		check(again.summary() == { mode = mode, level = b.level, score = b.score, date = "2026-12-27" }, "summary")
+		var c: Board = again.read(lex)
+		check(c != null and c.to_dict() == b.to_dict(), "comes back exactly")
+		check(c.tile_at(Vector2i(2, 4)).resist == 2 and c.stowed.letter == b.stowed.letter and c.tile_at(Vector2i(4, 4)).alt == "R", "tiles keep their details")
+		var cells := b.find_word().map(b.locate)
+		var first := b.play(cells.map(b.tile_at))
+		var second := c.play(cells.map(c.tile_at))
+		check(first.points == second.points and c.to_dict() == b.to_dict(), "and carries on the same way")
+	var good := Board.new(lex, Board.Mode.CLASSIC, 50).to_dict()
+	check(Board.from_dict(lex, good) != null, "sound data loads")
+	var breaks := {
+		"version": 99, "mode": 7, "columns": [], "stowed": ["?", "", 0, 1, -1.0], "score": "lots", "treats": null,
+	}
+	for key: String in breaks:
+		var bad := good.duplicate(true)
+		bad[key] = breaks[key]
+		check(Board.from_dict(lex, bad) == null, "damaged %s is refused" % key)
+	var odd := good.duplicate(true)
+	odd.columns[3][2] = ["A", "", 42, 1, -1.0]
+	check(Board.from_dict(lex, odd) == null and Board.from_dict(lex, {}) == null, "damaged tiles are refused")
+	DirAccess.remove_absolute(path)
 
 
 func test_weave() -> void:

@@ -79,7 +79,7 @@ static func _wide() -> Dictionary:
 			Word = Rect2(332, 16, 296, 70),
 			Submit = Rect2(332, 98, 296, 120), Clear = Rect2(332, 230, 296, 74),
 			BookmarkLabel = Rect2(332, 330, 296, 26), Bookmark = Rect2(416, 360, 128, 128),
-			Mascot = Rect2(380, 516, 200, 268),
+			Mascot = Rect2(380, 498, 200, 290),
 		},
 		fonts = { Score = 44, Word = 34, Submit = 46, Bonus = 30, Echo = 26, NewGame = 26 },
 		logo = Rect2(16, 10, 296, 128),

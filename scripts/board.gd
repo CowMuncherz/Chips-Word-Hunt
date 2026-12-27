@@ -1,5 +1,5 @@
 extends RefCounted
-## All of Wordbraid's rules, with no drawing or input, so they can be tested headless.
+## All of the game's rules, with no drawing or input, so they can be tested headless.
 ##
 ## The board is 7 staggered columns, alternately 7 and 8 tiles tall. Row 0 is the top.
 ## A tile touches the ones above and below it and two in each neighbouring column.
@@ -79,6 +79,71 @@ func _init(p_lexicon: Lexicon, p_mode: Mode = Mode.CLASSIC, rng_seed: int = -1) 
 	_pick_bonus_word()
 	_burn_timer = burn_period()
 	_spawn_timer = spawn_period()
+
+
+# --- Saving --------------------------------------------------------------------
+
+const SAVE_VERSION := 1
+const SAVED := ["score", "level", "level_points", "words_played", "best_word", "best_word_points",
+	"bonus_word", "bonus_count", "last_word", "echo_streak", "treats", "_burn_timer", "_spawn_timer"]
+
+
+## Everything needed to carry on later, as plain values. The random state is included, so
+## loading again can't be used to fish for better letters.
+func to_dict() -> Dictionary:
+	var data := {
+		version = SAVE_VERSION, mode = mode, seed = rng.seed, random = rng.state,
+		columns = columns.map(func(column: Array) -> Array: return column.map(_pack)),
+		stowed = _pack(stowed) if stowed else [],
+	}
+	for key: String in SAVED:
+		data[key] = get(key)
+	return data
+
+
+## Rebuilds a board from to_dict(), or returns null if the data isn't a sound board.
+static func from_dict(p_lexicon: Lexicon, data: Dictionary) -> RefCounted:
+	if data.get("version") != SAVE_VERSION or data.get("mode") not in [Mode.CLASSIC, Mode.ACTION]:
+		return null
+	var grid: Variant = data.get("columns")
+	if not grid is Array or grid.size() != COLUMNS or not data.get("stowed") is Array:
+		return null
+	var rebuilt := []
+	for c in COLUMNS:
+		if not grid[c] is Array or grid[c].size() != column_height(c):
+			return null
+		rebuilt.append(grid[c].map(_unpack))
+		if null in rebuilt[c]:
+			return null
+	var board := new(p_lexicon, data.mode)
+	for key: String in SAVED:
+		if typeof(data.get(key)) != typeof(board.get(key)):
+			return null
+		board.set(key, data[key])
+	if not data.stowed.is_empty():
+		board.stowed = _unpack(data.stowed)
+		if board.stowed == null:
+			return null
+	board.columns = rebuilt
+	board.rng.seed = data.get("seed", 0)
+	board.rng.state = data.get("random", 0)
+	return board
+
+
+static func _pack(tile: Tile) -> Array:
+	return [tile.letter, tile.alt, tile.kind, tile.resist, tile.fuse]
+
+
+static func _unpack(data: Variant) -> Tile:
+	if not data is Array or data.size() != 5 or data[0] not in LETTERS or (data[1] != "" and data[1] not in LETTERS) \
+			or data[2] not in Kind.values():
+		return null
+	var tile := Tile.new(data[0])
+	tile.alt = data[1]
+	tile.kind = data[2]
+	tile.resist = data[3]  # after the kind, which resets it
+	tile.fuse = data[4]
+	return tile
 
 
 # --- Geometry -----------------------------------------------------------------

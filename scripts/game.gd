@@ -12,6 +12,7 @@ const Layout := preload("res://scripts/layout.gd")
 const Decor := preload("res://scripts/decor.gd")
 const SpoolShelf := preload("res://scripts/spool_shelf.gd")
 const HighScores := preload("res://scripts/high_scores.gd")
+const SavedGame := preload("res://scripts/saved_game.gd")
 const Mode := Board.Mode
 
 const MODE_NAME := { Mode.CLASSIC: "Classic", Mode.ACTION: "Action" }
@@ -32,9 +33,11 @@ const HELP := """[b][color=#ffd23c]Making words[/color][/b]  Drag across [b]touc
 
 [b][color=#ffd23c]Fire[/color][/b]  [color=#ff8a4a]Fire tiles[/color] burn down their column. Use them in a word to put them out. If one is on the bottom row, use it in your [b]next word[/b] (Classic) or within [b]10 seconds[/b] (Action), or the game is over. Short words attract fire in Classic.
 
-[b][color=#ffd23c]Treats[/color][/b]  Each word of [b]5 or more letters[/b] earns the beagle a bone. With 4 bones, click them, pick up to 3 tiles you don't want, even burning ones, and press DIG to swap them for new letters.
+[b][color=#ffd23c]Treats[/color][/b]  Each word of [b]5 or more letters[/b] earns Chip a bone. With 4 bones, click them, pick up to 3 tiles you don't want, even burning ones, and press DIG to swap them for new letters.
 
-[b][color=#ffd23c]Stuck?[/color][/b]  Click the beagle to change the whole board, but it brings a rush of fire.
+[b][color=#ffd23c]Stuck?[/color][/b]  Click Chip to change the whole board, but it brings a rush of fire.
+
+[b][color=#ffd23c]Saving[/color][/b]  Open the MENU to save your game, and to load it again later. There is room for one saved game.
 
 [b][color=#ffd23c]Keys[/color][/b]  Enter submit   Space use bookmark   D dig   Backspace undo   Esc clear"""
 
@@ -62,6 +65,7 @@ static var HELP_TOUCH := HELP.replace("Click", "Tap").replace("click", "tap").ge
 @onready var card_title: Label = %CardTitle
 @onready var card_body: RichTextLabel = %CardBody
 @onready var card_buttons: HBoxContainer = %CardButtons
+@onready var save_buttons: HBoxContainer = %SaveButtons
 @onready var minor_buttons: HBoxContainer = %MinorButtons
 @onready var entry_row: HBoxContainer = %EntryRow
 @onready var initials_edit: LineEdit = %Initials
@@ -71,6 +75,7 @@ static var HELP_TOUCH := HELP.replace("Click", "Tap").replace("click", "tap").ge
 var lexicon := Lexicon.new()
 var board: Board
 var scores := HighScores.new()
+var saved := SavedGame.new()
 var playing := false
 var _shown_score := 0.0
 var _ending := false
@@ -112,12 +117,44 @@ func _on_panel_button(open: Callable) -> void:
 
 
 func start(mode: Mode) -> void:
-	board = Board.new(lexicon, mode)
+	_play(Board.new(lexicon, mode))
+
+
+func _play(p_board: Board) -> void:
+	board = p_board
 	playing = true
-	_shown_score = 0.0
+	_shown_score = board.score
 	view.show_board(board)
 	_refresh_panel()
 	_close_overlay()
+
+
+## Saves the game in progress, checking first if that would wipe out a different one.
+func _save_game(replace: bool = false) -> void:
+	if saved.exists() and not saved.is_same_game(board) and not replace:
+		_back = show_menu
+		_open_overlay("Replace Your Save?", "[center]There is only room for one saved game.\n\n%s\n\nSaving now will replace it.[/center]" % _describe_save(),
+				[["Replace it", _save_game.bind(true)], ["Keep it", show_menu]])
+		return
+	var worked := saved.write(board, HighScores.today())
+	_close_overlay()
+	view.note("Game saved!" if worked else "Couldn't save the game", view.size / 2.0, Color("8dff9a") if worked else Color("ff9a6a"), 56, 2.0)
+
+
+func _load_game() -> void:
+	var loaded: Board = saved.read(lexicon)
+	if loaded:
+		_play(loaded)
+		view.note("Welcome back!", view.size / 2.0, Color("8dff9a"), 56, 2.0)
+	else:
+		_back = show_menu
+		_open_overlay("Can't Load It", "[center]The saved game is damaged and can't be opened.[/center]", [["Menu", show_menu]])
+
+
+func _describe_save() -> String:
+	var info := saved.summary()
+	var text := "Saved game: [b]%s[/b], level %d, [b]%d[/b] points" % [MODE_NAME.get(info.mode, "?"), info.level, info.score]
+	return text + (" (%s)" % HighScores.pretty_date(info.date).replace(" ", "\u00a0") if info.date != "" else "")
 
 
 func submit() -> void:
@@ -137,7 +174,7 @@ func submit() -> void:
 	mascot.cheer()
 	_refresh_panel()
 	if result.treat and board.treats == Board.TREATS_FULL:
-		view.note("The beagle can dig! Tap the bones", view.size / 2.0 + Vector2(0, -190), Color("ffe14a"), 38, 2.5)
+		view.note("Chip can dig! Tap the bones", view.size / 2.0 + Vector2(0, -190), Color("ffe14a"), 38, 2.5)
 	if board.lost:
 		_finish()
 
@@ -327,7 +364,7 @@ func _fit_card() -> void:
 			_size_button(button, _layout.button, _layout.button_font)
 		else:  # the big mode buttons
 			button.custom_minimum_size = Vector2(270, 100)
-	for button: Button in minor_buttons.get_children():
+	for button: Button in save_buttons.get_children() + minor_buttons.get_children():
 		_size_button(button, _layout.minor, _layout.minor_font)
 	card_body.size.x = _layout.card_width - 84.0
 	card_scroll.custom_minimum_size.y = 0.0
@@ -432,8 +469,14 @@ func show_menu() -> void:
 	var minor := [["High scores", show_scores.bind(Mode.CLASSIC)], ["How to play", show_help]]
 	if playing:
 		minor.append(["Back to game", _close_overlay])
+	var saves := []
+	if playing:
+		saves.append(["Save game", _save_game])
+	if saved.exists():
+		saves.append(["Load game", _load_game])
+		best += "\n\n" + _describe_save()
 	_back = _close_overlay if playing else Callable()
-	_open_overlay("New Game", "[center]Link touching letters into words, and don't let the fire reach the bottom.\n\n[b]Classic[/b]: no clock. Fire burns down after each word.\n[b]Action[/b]: fire burns down in real time.\n%s[/center]" % best, modes, minor)
+	_open_overlay("Menu" if playing else "New Game", "[center]Link touching letters into words, and don't let the fire reach the bottom.\n\n[b]Classic[/b]: no clock. Fire burns down after each word.\n[b]Action[/b]: fire burns down in real time.\n%s[/center]" % best, modes, minor, saves)
 
 
 func show_help() -> void:
@@ -521,14 +564,16 @@ func _update_save_button() -> void:
 
 
 ## Buttons are [text, action] or, for the big mode buttons, [text, action, theme style].
-## `minor` ones go in a quieter row underneath.
-func _open_overlay(title: String, body: String, buttons: Array, minor: Array = []) -> void:
+## `minor` ones go in a quieter row underneath, below any for saving and loading.
+func _open_overlay(title: String, body: String, buttons: Array, minor: Array = [], saves: Array = []) -> void:
 	entry_row.hide()
 	card_title.text = title
 	card_body.text = body
 	_fill_buttons(card_buttons, buttons, &"")
 	_fill_buttons(minor_buttons, minor, &"MinorButton")
 	minor_buttons.visible = not minor.is_empty()
+	_fill_buttons(save_buttons, saves, &"MinorButton")
+	save_buttons.visible = not saves.is_empty()
 	overlay.show()
 	view.enabled = false
 	_fit_card()

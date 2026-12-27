@@ -1,18 +1,18 @@
 <div align="center">
 
-# Wordbraid
+# Chip's Word Hunt
 
-<a href="https://cowmuncherz.github.io/WordBraid/"><img src="docs/play.svg" width="520" alt="Play Wordbraid now"></a>
+<a href="https://cowmuncherz.github.io/WordBraid/"><img src="docs/play.svg" width="520" alt="Play Chip's Word Hunt now"></a>
 
-# [▶ Click here to play Wordbraid](https://cowmuncherz.github.io/WordBraid/)
+# [▶ Click here to play Chip's Word Hunt](https://cowmuncherz.github.io/WordBraid/)
 
 Free, in your browser. Works on iPhone, Android, tablets and PC, with nothing to install.
 
-<a href="https://cowmuncherz.github.io/WordBraid/"><img src="docs/screenshot.png" width="760" alt="Wordbraid on a tablet and a phone, with the word LUTE linked across four tiles"></a>
+<a href="https://cowmuncherz.github.io/WordBraid/"><img src="docs/screenshot.png" width="760" alt="Chip's Word Hunt on a tablet and a phone, with the word LUTE linked across four tiles"></a>
 
 </div>
 
-Wordbraid is a word puzzle game in the spirit of Bookworm. Link touching letters to spell words, clear them from the board, and put out the burning tiles before they reach the bottom.
+Chip's Word Hunt is a word puzzle game in the spirit of Bookworm, watched over by Chip the beagle. Link touching letters to spell words, clear them from the board, and put out the burning tiles before they reach the bottom.
 
 ## How to play
 
@@ -23,10 +23,12 @@ Wordbraid is a word puzzle game in the spirit of Bookworm. Link touching letters
 - **Echo your last word.** Start with the same letter, or end in the same two, for a multiplier that builds up to x2.
 - **Bookmark a tile.** Drag any tile to the slot, even a burning one. To use it, tap the slot so it lights up, then spell with the other letters: with S saved, linking L-U-T makes LU[S]T. Tap it partway through a word to put the letter right there, and tap again to try another spot or stop using it.
 - **Time the chameleons.** From level 2, a two-color tile can appear that switches between two letters after every word, with the next one shown in its corner. Use it now, wait a turn, or bookmark it to lock in the letter it has.
-- **Feed the beagle.** Each word of five or more letters earns a bone. Four bones let the beagle dig up any three tiles, even burning ones, and swap them for new letters.
-- **Stuck?** Tap the beagle to change the whole board, at the price of more fire.
+- **Feed Chip.** Each word of five or more letters earns a bone. Four bones let Chip dig up any three tiles, even burning ones, and swap them for new letters.
+- **Stuck?** Tap Chip to change the whole board, at the price of more fire.
 
 **Classic** has no clock: fire moves after each word. In **Action** it burns in real time. Each mode keeps its own top ten, saved on your device.
+
+To stop partway, open the **Menu** and choose **Save game**, then **Load game** when you come back. There is room for one saved game, kept on the device and browser you saved it with.
 
 To make it feel like an app on a phone, open the game in your browser and choose **Add to Home Screen**.
 

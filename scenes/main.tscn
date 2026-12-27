@@ -248,7 +248,7 @@ offset_right = 216.0
 offset_bottom = 790.0
 focus_mode = 0
 theme_override_font_sizes/font_size = 22
-text = "NEW GAME"
+text = "MENU"
 
 [node name="Help" type="Button" parent="Stage"]
 unique_name_in_owner = true
@@ -359,6 +359,12 @@ text = "Jan 1, 2026"
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 16
+alignment = 1
+
+[node name="SaveButtons" type="HBoxContainer" parent="Overlay/Center/Card/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
 alignment = 1
 
 [node name="MinorButtons" type="HBoxContainer" parent="Overlay/Center/Card/Rows"]

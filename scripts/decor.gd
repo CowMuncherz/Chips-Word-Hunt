@@ -55,16 +55,21 @@ func _draw_braid(from: Vector2, to: Vector2) -> void:
 
 
 func _draw_logo() -> void:
-	_draw_logo_line("WORD", logo_rect.position + Vector2(logo_rect.size.x / 2.0, 60), 66, Color("ffd23c"))
-	_draw_logo_line("BRAID", logo_rect.position + Vector2(logo_rect.size.x / 2.0, 116), 66, Color("ff9a3c"))
+	_draw_logo_line("CHIP'S", logo_rect.position + Vector2(logo_rect.size.x / 2.0, 62), 68, Color("ffd23c"))
+	_draw_logo_line("WORD HUNT", logo_rect.position + Vector2(logo_rect.size.x / 2.0, 114), 54, Color("ff9a3c"))
 
 
 func _draw_logo_line(text: String, center: Vector2, font_size: int, color: Color) -> void:
 	var widths := []
-	var total := 0.0
-	for ch in text:
-		widths.append(TITLE_FONT.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 3.0)
-		total += widths[-1]
+	var total := INF
+	while total > logo_rect.size.x - 6.0:  # as big as the space allows
+		widths.clear()
+		total = 0.0
+		for ch in text:
+			widths.append(TITLE_FONT.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 2.0)
+			total += widths[-1]
+		font_size -= 1
+	font_size += 1
 	for pass_index in 2:  # all outlines first so they never cover a neighbour
 		var x := center.x - total / 2.0
 		for i in text.length():
