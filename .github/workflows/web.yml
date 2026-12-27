@@ -1,0 +1,77 @@
+# Tests the rules, builds the browser version and publishes it to GitHub Pages.
+name: Publish web version
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  GODOT: 4.8-stable
+  TEMPLATES: 4.8.stable
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Restore Godot
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: ~/godot
+          key: godot-web-${{ env.GODOT }}
+
+      - name: Download Godot
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot "$RUNNER_TEMP/dl" && cd "$RUNNER_TEMP/dl"
+          base=https://github.com/godotengine/godot/releases/download/$GODOT
+          editor=Godot_v${GODOT}_linux.x86_64.zip
+          templates=Godot_v${GODOT}_export_templates.tpz
+          curl -fsSL --remote-name-all --parallel "$base/$editor" "$base/$templates" "$base/SHA512-SUMS.txt"
+          grep -F -e "  $editor" -e "  $templates" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$editor" && mv Godot_v${GODOT}_linux.x86_64 ~/godot/godot
+          unzip -q -j "$templates" templates/web_nothreads_release.zip -d ~/godot
+
+      - name: Install the export template
+        run: |
+          dir=~/.local/share/godot/export_templates/$TEMPLATES
+          mkdir -p "$dir" && cp ~/godot/web_nothreads_release.zip "$dir/"
+
+      - name: Leave out the editor plugin
+        run: |
+          rm -rf addons
+          sed -i '/^_mcp_game_helper=/d; /^enabled=PackedStringArray("res:\/\/addons\/godot_ai/d' project.godot
+
+      - name: Import and test
+        run: |
+          ~/godot/godot --headless --path . --import
+          ~/godot/godot --headless --path . -s tests/test_rules.gd
+
+      - name: Build
+        run: |
+          mkdir -p build/web
+          ~/godot/godot --headless --path . --export-release Web build/web/index.html
+          test -s build/web/index.wasm && test -s build/web/index.pck
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/web
+      - id: deploy
+        uses: actions/deploy-pages@v5
