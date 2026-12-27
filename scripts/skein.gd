@@ -5,7 +5,6 @@ signal pressed
 
 const YARN := Color("8a4fc0")
 const NEEDLE := Color("d9b37a")
-const SCALE := 0.74
 
 var worried := false
 var enabled := true
@@ -46,11 +45,12 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, size.x, 10), Color("8a5a30"))
 
 	var r := 74.0
+	var fit := minf((size.x - 38.0) / 150.0, (size.y - 62.0) / 200.0)
 	var hop := absf(sin(_hop * PI * 2.0)) * 26.0 * _hop
 	var breathe := 1.0 + 0.015 * sin(_time * 2.2)
 	var shiver := sin(_time * 38.0) * 1.6 if worried else 0.0
-	var center := Vector2(size.x / 2.0 + shiver, size.y - 44.0 - (r + hop) * SCALE)
-	draw_set_transform(center, 0.0, Vector2.ONE * SCALE)
+	var center := Vector2(size.x / 2.0 + shiver, size.y - 44.0 - (r + hop) * fit)
+	draw_set_transform(center, 0.0, Vector2.ONE * fit)
 
 	for side: float in [-1.0, 1.0]:  # needles behind
 		var tip := Vector2(side * 62, -104)
@@ -62,7 +62,7 @@ func _draw() -> void:
 		tail.append(Vector2(30 + i * 2.2, r + hop - 5.0 - 7.0 * sin(i * 0.55 + _time * 1.5) * (i / 24.0)))
 	draw_polyline(tail, YARN.darkened(0.1), 6.0, true)
 
-	draw_set_transform(center, 0.0, Vector2(breathe, 2.0 - breathe) * SCALE)
+	draw_set_transform(center, 0.0, Vector2(breathe, 2.0 - breathe) * fit)
 	draw_circle(Vector2.ZERO, r + 3.0, YARN.darkened(0.6), true, -1.0, true)
 	draw_circle(Vector2.ZERO, r, YARN, true, -1.0, true)
 	for wrap: Array in [[0.5, 0.0], [2.2, 0.1], [3.9, 0.0]]:  # bands of wound yarn

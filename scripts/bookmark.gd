@@ -26,7 +26,7 @@ func _draw() -> void:
 	if view.board.stowed:
 		view.draw_tile_on(self, size / 2.0, view.board.stowed)
 	else:  # an empty ribbon bookmark
-		var x := size.x / 2.0
+		draw_set_transform(size / 2.0)
 		draw_colored_polygon(PackedVector2Array([
-			Vector2(x - 20, 18), Vector2(x + 20, 18), Vector2(x + 20, 90), Vector2(x, 72), Vector2(x - 20, 90),
+			Vector2(-20, -36), Vector2(20, -36), Vector2(20, 36), Vector2(0, 18), Vector2(-20, 36),
 		]), Color("8a4fc0", 0.45))

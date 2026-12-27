@@ -7,6 +7,8 @@ const BoardView := preload("res://scripts/board_view.gd")
 const Skein := preload("res://scripts/skein.gd")
 const Bookmark := preload("res://scripts/bookmark.gd")
 const Tile := preload("res://scripts/tile.gd")
+const Layout := preload("res://scripts/layout.gd")
+const Decor := preload("res://scripts/decor.gd")
 const SpoolShelf := preload("res://scripts/spool_shelf.gd")
 const HighScores := preload("res://scripts/high_scores.gd")
 const Mode := Board.Mode
@@ -27,6 +29,14 @@ const HELP := """[b][color=#ffd23c]Making words[/color][/b]  Click or drag acros
 
 [b][color=#ffd23c]Keys[/color][/b]  Enter submit   Backspace undo   Esc clear"""
 
+static var HELP_TOUCH := HELP.replace("Click", "Tap").replace("click", "tap").get_slice("\n\n[b][color=#ffd23c]Keys", 0)
+
+@onready var decor: Decor = %Decor
+@onready var stage: Control = %Stage
+@onready var clear_button: Button = %Clear
+@onready var card: PanelContainer = %Card
+@onready var card_center: CenterContainer = %Center
+@onready var card_scroll: ScrollContainer = %CardScroll
 @onready var view: BoardView = %BoardView
 @onready var skein: Skein = %Skein
 @onready var bookmark: Bookmark = %Bookmark
@@ -54,9 +64,16 @@ var playing := false
 var _shown_score := 0.0
 var _ending := false
 var _end_date := ""
+var _layout := {}
+var _back := Callable()  ## What the Back button (or Esc) does while a card is open.
+var _touch := DisplayServer.is_touchscreen_available()
+var _screen_scale := 1.0
 
 
 func _ready() -> void:
+	get_tree().quit_on_go_back = false
+	get_window().size_changed.connect(_relayout)
+	_relayout()
 	view.path_changed.connect(_on_path_changed)
 	view.submit_requested.connect(submit)
 	view.stow_requested.connect(_stow)
@@ -64,6 +81,7 @@ func _ready() -> void:
 	bookmark.view = view
 	bookmark.pressed.connect(_on_bookmark_pressed)
 	submit_button.pressed.connect(submit)
+	clear_button.pressed.connect(func() -> void: view.set_path([]))
 	skein.pressed.connect(_on_skein_pressed)
 	initials_edit.text_changed.connect(_on_initials_changed)
 	initials_edit.text_submitted.connect(func(_text: String) -> void: _save_score())
@@ -137,9 +155,11 @@ func _on_skein_pressed() -> void:
 func _process(delta: float) -> void:
 	_shown_score = move_toward(_shown_score, board.score, maxf(absf(board.score - _shown_score) * 6.0, 60.0) * delta)
 	score_label.text = str(roundi(_shown_score))
+	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		_dodge_keyboard(_keyboard_height())
 	if not playing or overlay.visible:
 		return
-	var result := board.tick(delta)
+	var result := board.tick(minf(delta, 0.1))  # a stall or app switch must not burn the board down
 	if not result.burned.is_empty() or not result.new_fires.is_empty():
 		view.animate_fire(result)
 		var kept := board.trim_path(view.path)
@@ -151,7 +171,12 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not event.is_pressed() or overlay.visible:
+	if not event.is_pressed():
+		return
+	if overlay.visible:
+		if event.keycode == KEY_ESCAPE and _back.is_valid():
+			_back.call()
+			get_viewport().set_input_as_handled()
 		return
 	match event.keycode:
 		KEY_ENTER, KEY_KP_ENTER:
@@ -165,6 +190,109 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+func _notification(what: int) -> void:
+	if not is_node_ready():
+		return
+	match what:
+		NOTIFICATION_WM_GO_BACK_REQUEST:  # Android's back button or gesture
+			if not overlay.visible:
+				if not _ending:
+					show_menu()
+			elif _back.is_valid():
+				_back.call()
+			else:  # already at the front door
+				get_tree().quit()
+		NOTIFICATION_APPLICATION_PAUSED:  # a call came in, or the player switched apps
+			if playing and board.mode == Mode.ACTION and not overlay.visible:
+				show_menu()
+
+
+# --- Fitting the screen -------------------------------------------------------
+
+## Picks a layout for the window's shape and scales it to fill the usable area.
+func _relayout() -> void:
+	var window := get_window()
+	var pixels := Vector2(window.size)
+	if pixels.x < 1.0 or pixels.y < 1.0:
+		return
+	var safe := _safe_area(pixels)
+	var shape := Layout.pick(safe.size)
+	_screen_scale = Layout.scale_for(shape, safe.size)
+	_layout = Layout.build(shape, minf(safe.size.y / _screen_scale, 1900.0))
+	var units := Vector2i((pixels / _screen_scale).ceil())
+	if window.content_scale_size != units:
+		window.content_scale_size = units
+	stage.size = _layout.size
+	stage.position = ((safe.position + (safe.size - stage.size * _screen_scale) / 2.0) / _screen_scale).round()
+	for item: String in _layout.items:
+		var rect: Rect2 = _layout.items[item]
+		var node: Control = stage.get_node(item)
+		node.position = rect.position
+		node.size = rect.size
+	for item: String in _layout.fonts:
+		stage.get_node(item).add_theme_font_size_override("font_size", _layout.fonts[item])
+	clear_button.text = "CLEAR" if clear_button.size.x > 120.0 else "X"
+
+	decor.board_rect = Rect2(stage.position + _layout.items.BoardView.position, Layout.BOARD_SIZE)
+	decor.logo_rect = Rect2(stage.position + _layout.logo.position, _layout.logo.size)
+	decor.braids = _layout.braids.map(_stretch_braid.bind(Vector2(units)))
+	decor.queue_redraw()
+	_fit_card()
+
+
+## Notches and rounded corners only cut into the screen on phones and tablets.
+func _safe_area(pixels: Vector2) -> Rect2:
+	var whole := Rect2(Vector2.ZERO, pixels)
+	if not OS.has_feature("mobile"):
+		return whole
+	var safe := Rect2(DisplayServer.get_display_safe_area()).intersection(whole)
+	return safe if safe.has_area() else whole
+
+
+## Layouts give a braid's position along one axis; it runs edge to edge on the other.
+func _stretch_braid(braid: Array, units: Vector2) -> Array:
+	var from: Vector2 = braid[0] + stage.position
+	return [Vector2(from.x, 0), Vector2(from.x, units.y)] if braid[0].x == braid[1].x \
+			else [Vector2(0, from.y), Vector2(units.x, from.y)]
+
+
+## Sizes the card's text to the screen, scrolling it if it is still too long.
+func _fit_card() -> void:
+	card.custom_minimum_size.x = _layout.card_width
+	for font: String in ["normal_font_size", "bold_font_size"]:
+		card_body.add_theme_font_size_override(font, _layout.body_font)
+	for button: Button in card_buttons.get_children():
+		if button.theme_type_variation == &"":
+			_size_button(button, _layout.button, _layout.button_font)
+		else:  # the big mode buttons
+			button.custom_minimum_size = Vector2(270, 100)
+	for button: Button in minor_buttons.get_children():
+		_size_button(button, _layout.minor, _layout.minor_font)
+	card_body.size.x = _layout.card_width - 84.0
+	card_scroll.custom_minimum_size.y = 0.0
+	var room: float = _layout.size.y - card.get_combined_minimum_size().y - 24.0
+	card_scroll.custom_minimum_size.y = minf(card_body.get_content_height() + 4.0, room)
+	card_scroll.scroll_vertical = 0
+	card.reset_size()
+
+
+func _size_button(button: Button, min_size: Vector2, font_size: int) -> void:
+	button.custom_minimum_size = min_size
+	button.add_theme_font_size_override("font_size", font_size)
+
+
+func _keyboard_height() -> int:
+	if OS.has_feature("web"):  # browsers don't say how tall it is, so assume just under half
+		return int(get_window().size.y * 0.45) if _touch and initials_edit.is_editing() else 0
+	return DisplayServer.virtual_keyboard_get_height()
+
+
+## While an on-screen keyboard is up, keep the initials box visible above it.
+func _dodge_keyboard(keyboard_pixels: int) -> void:
+	card_scroll.visible = keyboard_pixels <= 0
+	card_center.offset_bottom = -keyboard_pixels / _screen_scale
+
+
 # --- Panel --------------------------------------------------------------------
 
 func _on_path_changed(path: Array) -> void:
@@ -173,6 +301,7 @@ func _on_path_changed(path: Array) -> void:
 	word_label.text = "%s = %d" % [word, board.play_points(path)] if good else word
 	word_label.modulate = Color.WHITE if good else Color(1, 1, 1, 0.55)
 	submit_button.disabled = not good
+	clear_button.disabled = path.is_empty()
 
 
 func _refresh_panel() -> void:
@@ -197,11 +326,13 @@ func show_menu() -> void:
 	var minor := [["High scores", show_scores.bind(Mode.CLASSIC)], ["How to play", show_help]]
 	if playing:
 		minor.append(["Back to game", _close_overlay])
+	_back = _close_overlay if playing else Callable()
 	_open_overlay("New Game", "[center]Link touching letters into words, and don't let the fire reach the bottom.\n\n[b]Classic[/b]: no clock. Fire burns down after each word.\n[b]Action[/b]: fire burns down in real time.\n%s[/center]" % best, modes, minor)
 
 
 func show_help() -> void:
-	_open_overlay("How to Play", HELP, [["Got it", _close_overlay if playing else show_menu]])
+	_back = _close_overlay if playing else show_menu
+	_open_overlay("How to Play", HELP_TOUCH if _touch else HELP, [["Got it", _back]])
 
 
 func show_scores(mode: Mode, highlight: int = -1) -> void:
@@ -221,6 +352,7 @@ func show_scores(mode: Mode, highlight: int = -1) -> void:
 	var buttons := [["%s scores" % MODE_NAME[other], show_scores.bind(other)], ["Menu", show_menu]]
 	if highlight >= 0:
 		buttons.push_front(["Play again", start.bind(mode)])
+	_back = show_menu
 	_open_overlay("%s High Scores" % mode_name, body, buttons)
 
 
@@ -247,6 +379,8 @@ func _show_game_over(ask_initials: bool) -> void:
 	if board.best_word != "":
 		body += "\nBest word: [b]%s[/b] (%d)" % [board.best_word, board.best_word_points]
 	body += "[/center]"
+	# A stray Back must not throw away an unsaved score: only the buttons do.
+	_back = (func() -> void: pass) if ask_initials else show_menu
 	if not ask_initials:
 		_open_overlay("Game Over", body, [["Play again", start.bind(board.mode)], ["High scores", show_scores.bind(board.mode)], ["Menu", show_menu]])
 		return
@@ -255,8 +389,10 @@ func _show_game_over(ask_initials: bool) -> void:
 	entry_date.text = HighScores.pretty_date(_end_date)
 	initials_edit.text = scores.last_initials
 	entry_row.show()
-	initials_edit.grab_focus()
-	initials_edit.select_all()  # Enter accepts the usual initials, typing replaces them
+	_fit_card()
+	if not _touch or scores.last_initials == "":  # don't pop up a keyboard nobody needs
+		initials_edit.grab_focus()
+		initials_edit.select_all()  # Enter accepts the usual initials, typing replaces them
 	_update_save_button()
 
 
@@ -284,14 +420,15 @@ func _open_overlay(title: String, body: String, buttons: Array, minor: Array = [
 	entry_row.hide()
 	card_title.text = title
 	card_body.text = body
-	_fill_buttons(card_buttons, buttons, &"", Vector2(150, 54))
-	_fill_buttons(minor_buttons, minor, &"MinorButton", Vector2(120, 38))
+	_fill_buttons(card_buttons, buttons, &"")
+	_fill_buttons(minor_buttons, minor, &"MinorButton")
 	minor_buttons.visible = not minor.is_empty()
 	overlay.show()
 	view.enabled = false
+	_fit_card()
 
 
-func _fill_buttons(row: HBoxContainer, specs: Array, style: StringName, min_size: Vector2) -> void:
+func _fill_buttons(row: HBoxContainer, specs: Array, style: StringName) -> void:
 	for old in row.get_children():
 		row.remove_child(old)
 		old.queue_free()
@@ -300,7 +437,6 @@ func _fill_buttons(row: HBoxContainer, specs: Array, style: StringName, min_size
 		button.text = spec[0]
 		button.focus_mode = Control.FOCUS_NONE
 		button.theme_type_variation = spec[2] if spec.size() > 2 else style
-		button.custom_minimum_size = Vector2(270, 100) if spec.size() > 2 else min_size
 		button.pressed.connect(spec[1])
 		row.add_child(button)
 

@@ -4,6 +4,7 @@ extends SceneTree
 const Board := preload("res://scripts/board.gd")
 const Tile := preload("res://scripts/tile.gd")
 const Lexicon := preload("res://scripts/lexicon.gd")
+const Layout := preload("res://scripts/layout.gd")
 const HighScores := preload("res://scripts/high_scores.gd")
 const BonusWords := preload("res://scripts/bonus_words.gd")
 const Kind := Tile.Kind
@@ -31,6 +32,7 @@ func _initialize() -> void:
 	test_action_fire()
 	test_scramble()
 	test_bonus()
+	test_layouts()
 	test_high_scores()
 	test_echo()
 	test_bookmark()
@@ -195,6 +197,32 @@ func test_bonus() -> void:
 	var res := b.play(rig(b, 1, 0, ["Y", "A", "R", "N"]))
 	check(res.bonus == 500 and b.bonus_value() == 1000, "bonus paid and raised")
 	check(b.bonus_word != "YARN", "new bonus word")
+
+
+func test_layouts() -> void:
+	var devices := {
+		"small phone": [Vector2(720, 1280), Layout.Shape.PORTRAIT],
+		"tall phone": [Vector2(1080, 2400), Layout.Shape.PORTRAIT],
+		"phone sideways": [Vector2(2400, 1080), Layout.Shape.WIDE],
+		"4:3 tablet": [Vector2(1536, 2048), Layout.Shape.PORTRAIT],
+		"4:3 tablet sideways": [Vector2(2048, 1536), Layout.Shape.LANDSCAPE],
+		"16:10 tablet": [Vector2(1600, 2560), Layout.Shape.PORTRAIT],
+		"16:10 tablet sideways": [Vector2(2560, 1600), Layout.Shape.LANDSCAPE],
+		"default window": [Vector2(1000, 800), Layout.Shape.LANDSCAPE],
+		"full HD": [Vector2(1920, 1080), Layout.Shape.WIDE],
+	}
+	for device: String in devices:
+		var screen: Vector2 = devices[device][0]
+		var shape := Layout.pick(screen)
+		check(shape == devices[device][1], device + " layout")
+		var page := Layout.build(shape, screen.y / Layout.scale_for(shape, screen))
+		var names: Array = page.items.keys()
+		for i in names.size():
+			var rect: Rect2 = page.items[names[i]]
+			check(Rect2(Vector2.ZERO, page.size).encloses(rect), "%s: %s on the page" % [device, names[i]])
+			for k in range(i + 1, names.size()):
+				check(not rect.intersects(page.items[names[k]]), "%s: %s clear of %s" % [device, names[i], names[k]])
+		check(names.size() == 15, "every control placed")
 
 
 func test_high_scores() -> void:
