@@ -12,6 +12,7 @@ const Layout := preload("res://scripts/layout.gd")
 const Decor := preload("res://scripts/decor.gd")
 const PawMeter := preload("res://scripts/paw_meter.gd")
 const HighScores := preload("res://scripts/high_scores.gd")
+const CloudScores := preload("res://scripts/cloud_scores.gd")
 const SavedGame := preload("res://scripts/saved_game.gd")
 const Mode := Board.Mode
 
@@ -76,6 +77,7 @@ static var HELP_TOUCH := HELP.replace("Click", "Tap").replace("click", "tap").ge
 var lexicon := Lexicon.new()
 var board: Board
 var scores := HighScores.new()
+var cloud := CloudScores.new(scores)
 var saved := SavedGame.new("user://saved_game.cfg")
 var autosaved := SavedGame.new("user://autosave.cfg")
 var playing := false
@@ -85,6 +87,7 @@ var _moved := false  ## Until the first move, the automatic save still holds the
 var _autosave_in := AUTOSAVE_EVERY
 var _end_date := ""
 var _layout := {}
+var _redraw_scores := Callable()  ## Set while a high score table is open.
 var _back := Callable()  ## What the Back button (or Esc) does while a card is open.
 var _touch := DisplayServer.is_touchscreen_available()
 var _screen_scale := 1.0
@@ -107,6 +110,8 @@ func _ready() -> void:
 	mascot.pressed.connect(_on_mascot_pressed)
 	initials_edit.text_changed.connect(_on_initials_changed)
 	initials_edit.text_submitted.connect(func(_text: String) -> void: _save_score())
+	cloud.updated.connect(_on_cloud_updated)
+	add_child(cloud)
 	%NewGame.pressed.connect(_on_panel_button.bind(show_menu))
 	%Help.pressed.connect(_on_panel_button.bind(show_help))
 	board = Board.new(lexicon)
@@ -518,25 +523,62 @@ func show_help() -> void:
 	_open_overlay("How to Play", HELP_TOUCH if _touch else HELP, [["Got it", _back]])
 
 
-func show_scores(mode: Mode, highlight: int = -1) -> void:
+## `world` shows everyone's scores instead of the ones set on this device.
+func show_scores(mode: Mode, highlight: int = -1, world: bool = false) -> void:
+	if world or not scores.unsent().is_empty():
+		cloud.sync()
+	_draw_scores(mode, highlight, world)
+
+
+func _draw_scores(mode: Mode, highlight: int, world: bool) -> void:
 	var mode_name: String = MODE_NAME[mode]
-	var list := scores.entries(mode_name)
-	var body := "[center]No %s scores yet. Go set one![/center]" % mode_name
+	var list := scores.world(mode_name) if world else scores.entries(mode_name)
+	var body := "[center]"
 	if not list.is_empty():
-		body = "[center][table=4]"
+		body += "[table=4]"
 		for i in list.size():
 			var cells := ["%d." % (i + 1), "[b]%s[/b]" % list[i].initials, str(list[i].score), HighScores.pretty_date(list[i].date)]
 			for text: String in cells:
-				if i == highlight:
+				if scores.is_mine(list[i].id) if world else i == highlight:
 					text = "[color=#ffd23c]%s[/color]" % text
 				body += "[cell padding=18,3,18,3]%s[/cell]" % text
-		body += "[/table][/center]"
+		body += "[/table]"
+	elif not world or scores.has_world():
+		body += "No %s scores yet. Go set one!" % mode_name
+	var note := _cloud_note(highlight >= 0, world)
+	if note != "":
+		body += ("\n\n" if body != "[center]" else "") + note
+	body += "[/center]"
 	var other := Mode.ACTION if mode == Mode.CLASSIC else Mode.CLASSIC
-	var buttons := [["%s scores" % MODE_NAME[other], show_scores.bind(other)], ["Menu", show_menu]]
+	var buttons := [["%s scores" % MODE_NAME[other], show_scores.bind(other, -1, world)], ["Menu", show_menu]]
 	if highlight >= 0:
 		buttons.push_front(["Play again", start.bind(mode)])
+	var minor := []
+	if cloud.is_on():
+		minor.append(["My scores" if world else "World scores", show_scores.bind(mode, highlight, not world)])
 	_back = show_menu
-	_open_overlay("%s High Scores" % mode_name, body, buttons)
+	_open_overlay("%s %s Scores" % ["World" if world else "My", mode_name] if cloud.is_on() else "%s High Scores" % mode_name, body, buttons, minor)
+	_redraw_scores = _draw_scores.bind(mode, highlight, world)
+
+
+## A line under the table saying how things stand with the world scores.
+func _cloud_note(just_scored: bool, world: bool) -> String:
+	if not cloud.is_on():
+		return ""
+	if world:
+		if cloud.busy:
+			return "Getting the latest scores..."
+		if cloud.failed:
+			return "Can't get the latest scores right now." if scores.has_world() else "Can't reach the world scores right now."
+		return ""
+	if not scores.unsent().is_empty():
+		return "Adding to the world scores..." if cloud.busy else "Saved here. It will join the world scores when you're back online."
+	return "Added to the world scores!" if just_scored else ""
+
+
+func _on_cloud_updated() -> void:
+	if overlay.visible and _redraw_scores.is_valid():
+		_redraw_scores.call()
 
 
 func _finish() -> void:
@@ -557,6 +599,8 @@ func _show_game_over(ask_initials: bool) -> void:
 	var body := "[center]The fire got through.\n\n"
 	if ask_initials:
 		body += "[color=#ffd23c]%s[/color]" % ("New %s record!" % mode_name if board.score > scores.best(mode_name) else "You made the %s top ten!" % mode_name)
+		if cloud.is_on():
+			body += "\nSaving also shares it with the world scores."
 	else:
 		body += "[font_size=44][b]%d[/b][/font_size]\n%s best: %d" % [board.score, mode_name, scores.best(mode_name)]
 	body += "\n\nLevel %d   Words %d" % [board.level, board.words_played]
@@ -601,6 +645,7 @@ func _update_save_button() -> void:
 ## Buttons are [text, action] or, for the big mode buttons, [text, action, theme style].
 ## `minor` ones go in a quieter row underneath, below any for saving and loading.
 func _open_overlay(title: String, body: String, buttons: Array, minor: Array = [], saves: Array = []) -> void:
+	_redraw_scores = Callable()
 	entry_row.hide()
 	card_title.text = title
 	card_body.text = body

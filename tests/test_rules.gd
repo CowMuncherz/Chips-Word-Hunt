@@ -35,6 +35,7 @@ func _initialize() -> void:
 	test_bonus()
 	test_layouts()
 	test_high_scores()
+	test_world_scores()
 	test_echo()
 	test_bookmark()
 	test_chameleon()
@@ -251,9 +252,33 @@ func test_high_scores() -> void:
 	check(hs.entries("Action").is_empty(), "modes are separate")
 	var again := HighScores.new(path)
 	check(again.last_initials == "MK", "initials remembered after restart")
-	check(again.entries("Classic")[6] == { initials = "MK", score = 500, date = "2027-01-02" }, "entry survives restart")
+	var entry: Dictionary = again.entries("Classic")[6]
+	check(entry.initials == "MK" and entry.score == 500 and entry.date == "2027-01-02" and entry.id.length() == 16, "entry survives restart")
 	check(HighScores.pretty_date("2027-01-02") == "Jan 2, 2027", "date display")
 	check(HighScores.clean_initials("m1 k-zq") == "MKZ", "initials cleaned")
+	DirAccess.remove_absolute(path)
+
+
+func test_world_scores() -> void:
+	var path := "user://test_world_scores.cfg"
+	var old := ConfigFile.new()  # as saved before there was a world table
+	old.set_value("scores", "Classic", [{ initials = "OLD", score = 900, date = "2026-12-01" }])
+	old.save(path)
+	var hs := HighScores.new(path)
+	var id: String = hs.unsent()[0].id
+	check(hs.unsent().size() == 1 and HighScores.new(path).unsent()[0].id == id, "older scores wait to be sent, and keep their id")
+	hs.add("Action", "NEW", 50, "2026-12-27")
+	check(hs.unsent().map(func(e: Dictionary) -> String: return e.mode) == ["Classic", "Action"], "new scores wait too")
+	check(not hs.has_world() and hs.is_mine(id), "no world table until it is fetched")
+	var good := { initials = "ZED", score = 5000.0, date = "2026-12-20", id = "z" }
+	var bad := [{ initials = "[b]", score = 1.0, date = "2026-13-01" }, { initials = "A", score = "9", date = "2026-12-01" }, 7, {}]
+	hs.mark_sent([id], { Classic = [good] + bad, Action = "nonsense" })
+	var again := HighScores.new(path)
+	check(again.unsent().size() == 1 and again.unsent()[0].initials == "NEW", "only confirmed scores stop waiting")
+	check(again.world("Classic") == [{ initials = "ZED", score = 5000, date = "2026-12-20", id = "z" }] and again.world("Action") == [], "only sound world scores are kept")
+	for i in 10:
+		again.add("Action", "TOP", 100 + i, "2026-12-27")
+	check(again.unsent().size() == 10, "a score that leaves the top ten isn't sent")
 	DirAccess.remove_absolute(path)
 
 
