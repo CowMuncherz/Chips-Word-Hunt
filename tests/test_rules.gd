@@ -255,6 +255,7 @@ func test_high_scores() -> void:
 	var entry: Dictionary = again.entries("Classic")[6]
 	check(entry.initials == "MK" and entry.score == 500 and entry.date == "2027-01-02" and entry.id.length() == 16, "entry survives restart")
 	check(HighScores.pretty_date("2027-01-02") == "Jan 2, 2027", "date display")
+	check([5, 999, 1000, 74460, 1234567].map(HighScores.pretty_score) == ["5", "999", "1,000", "74,460", "1,234,567"], "score display")
 	check(HighScores.clean_initials("m1 k-zq") == "MKZ", "initials cleaned")
 	DirAccess.remove_absolute(path)
 

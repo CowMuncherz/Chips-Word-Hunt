@@ -147,6 +147,14 @@ static func pretty_date(date: String) -> String:
 	return "%s %d, %s" % [MONTHS[int(parts[1]) - 1], int(parts[2]), parts[0]]
 
 
+## With commas between the thousands: 12,345.
+static func pretty_score(score: int) -> String:
+	var text := str(score)
+	for i in range(text.length() - 3, 0, -3):
+		text = text.insert(i, ",")
+	return text
+
+
 ## Up to three capital letters, whatever was typed.
 static func clean_initials(text: String) -> String:
 	var out := ""

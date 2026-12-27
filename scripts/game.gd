@@ -176,7 +176,7 @@ func _load_game(file: SavedGame) -> void:
 
 func _describe_save(file: SavedGame, label: String) -> String:
 	var info := file.summary()
-	var text := "%s: [b]%s[/b], level %d, [b]%d[/b] points" % [label, MODE_NAME.get(info.mode, "?"), info.level, info.score]
+	var text := "%s: [b]%s[/b], level %d, [b]%s[/b] points" % [label, MODE_NAME.get(info.mode, "?"), info.level, HighScores.pretty_score(info.score)]
 	return text + (" (%s)" % HighScores.pretty_date(info.date).replace(" ", "\u00a0") if info.date != "" else "")
 
 
@@ -500,7 +500,7 @@ func _refresh_panel() -> void:
 func show_menu() -> void:
 	var best := ""
 	for mode: Mode in MODE_NAME:
-		best += "\n%s best: [b]%d[/b]" % [MODE_NAME[mode], scores.best(MODE_NAME[mode])]
+		best += "\n%s best: [b]%s[/b]" % [MODE_NAME[mode], HighScores.pretty_score(scores.best(MODE_NAME[mode]))]
 	var modes := [["Classic", start.bind(Mode.CLASSIC), &"ClassicButton"], ["Action", start.bind(Mode.ACTION), &"ActionButton"]]
 	var minor := [["High scores", show_scores.bind(Mode.CLASSIC)], ["How to play", show_help]]
 	if playing:
@@ -537,7 +537,7 @@ func _draw_scores(mode: Mode, highlight: int, world: bool) -> void:
 	if not list.is_empty():
 		body += "[table=4]"
 		for i in list.size():
-			var cells := ["%d." % (i + 1), "[b]%s[/b]" % list[i].initials, str(list[i].score), HighScores.pretty_date(list[i].date)]
+			var cells := ["%d." % (i + 1), "[b]%s[/b]" % list[i].initials, HighScores.pretty_score(list[i].score), HighScores.pretty_date(list[i].date)]
 			for text: String in cells:
 				if scores.is_mine(list[i].id) if world else i == highlight:
 					text = "[color=#ffd23c]%s[/color]" % text
@@ -602,7 +602,7 @@ func _show_game_over(ask_initials: bool) -> void:
 		if cloud.is_on():
 			body += "\nSaving also shares it with the world scores."
 	else:
-		body += "[font_size=44][b]%d[/b][/font_size]\n%s best: %d" % [board.score, mode_name, scores.best(mode_name)]
+		body += "[font_size=44][b]%s[/b][/font_size]\n%s best: %s" % [HighScores.pretty_score(board.score), mode_name, HighScores.pretty_score(scores.best(mode_name))]
 	body += "\n\nLevel %d   Words %d" % [board.level, board.words_played]
 	if board.best_word != "":
 		body += "\nBest word: [b]%s[/b] (%d)" % [board.best_word, board.best_word_points]
@@ -613,7 +613,7 @@ func _show_game_over(ask_initials: bool) -> void:
 		_open_overlay("Game Over", body, [["Play again", start.bind(board.mode)], ["High scores", show_scores.bind(board.mode)], ["Menu", show_menu]])
 		return
 	_open_overlay("Game Over", body, [["Save score", _save_score], ["Skip", _show_game_over.bind(false)]])
-	entry_score.text = str(board.score)
+	entry_score.text = HighScores.pretty_score(board.score)
 	entry_date.text = HighScores.pretty_date(_end_date)
 	initials_edit.text = scores.last_initials
 	entry_row.show()
