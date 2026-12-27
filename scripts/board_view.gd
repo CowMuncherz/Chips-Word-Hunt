@@ -7,6 +7,7 @@ signal stow_requested(tile: Tile)
 
 const Board := preload("res://scripts/board.gd")
 const Tile := preload("res://scripts/tile.gd")
+const PawMeter := preload("res://scripts/paw_meter.gd")
 const Kind := Tile.Kind
 
 const TILE := 96.0
@@ -531,10 +532,8 @@ func _draw_dots(on: CanvasItem, count: int, ink: Color) -> void:
 ## Marks a tile the beagle is about to dig up.
 func _draw_paw(center: Vector2) -> void:
 	draw_rect(Rect2(center - Vector2.ONE * (TILE / 2.0 - 2), Vector2.ONE * (TILE - 4)), Color(0.2, 0.09, 0.03, 0.55))
-	for layer: Array in [[4.0, Color("2a1206")], [0.0, Color("fff1d0")]]:
-		draw_circle(center + Vector2(0, 12), 16.0 + layer[0], layer[1], true, -1.0, true)
-		for toe: Vector2 in [Vector2(-22, -4), Vector2(-9, -18), Vector2(9, -18), Vector2(22, -4)]:
-			draw_circle(center + toe, 7.5 + layer[0], layer[1], true, -1.0, true)
+	PawMeter.draw_paw(self, center, 0.0, 1.0, Color("2a1206"), 4.0)
+	PawMeter.draw_paw(self, center, 0.0, 1.0, Color("fff1d0"))
 
 
 func _draw_arrow(from: Vector2, to: Vector2, color: Color) -> void:

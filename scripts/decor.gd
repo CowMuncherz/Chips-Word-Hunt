@@ -1,13 +1,14 @@
 extends Control
-## The still parts of the scene: wooden cabinet, braided cord and logo.
+## The still parts of the scene: wooden cabinet, rows of bones and logo.
 
 const TITLE_FONT := preload("res://fonts/LilitaOne-Regular.ttf")
-const STRANDS := [Color("d9483b"), Color("f0b63a"), Color("2fa39a")]
+const Treats := preload("res://scripts/treats.gd")
+const BONE_GAP := 42.0
 
 
 var board_rect := Rect2(320, 16, 672, 768)
 var logo_rect := Rect2(16, 8, 260, 128)
-var braids: Array = []  ## [from, to] pairs that run the full width or height of the window.
+var bones: Array = []  ## [from, to] pairs that run the full width or height of the window.
 
 
 func _draw() -> void:
@@ -16,8 +17,8 @@ func _draw() -> void:
 	draw_rect(board_rect, Color("2e1b0e"))
 	for c in 7:  # faint channels the tiles slide down
 		draw_rect(Rect2(board_rect.position + Vector2(c * 96 + 6, 0), Vector2(84, 768)), Color("3a2413"))
-	for braid: Array in braids:
-		_draw_braid(braid[0], braid[1])
+	for row: Array in bones:
+		_draw_bones(row[0], row[1])
 	_draw_logo()
 
 
@@ -35,23 +36,17 @@ func _draw_planks(area: Rect2) -> void:
 		draw_line(plank.position, plank.position + Vector2(area.size.x, 0), Color("2b170b"), 3.0)
 
 
-## Three strands on a figure-eight path, drawn back to front at every step.
-func _draw_braid(from: Vector2, to: Vector2) -> void:
-	draw_set_transform(from, (to - from).angle())
-	var step := 3.0
-	var x := 0.0
-	while x < from.distance_to(to):
-		var pieces := []
-		for s in 3:
-			var a := x * 0.075 + s * TAU / 3.0
-			var b := (x + step + 1.0) * 0.075 + s * TAU / 3.0
-			pieces.append([sin(2.0 * a), Vector2(x, 7.5 * sin(a)), Vector2(x + step + 1.0, 7.5 * sin(b)), STRANDS[s]])
-		pieces.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0])
-		for p: Array in pieces:
-			draw_line(p[1], p[2], Color("23130a"), 11.0)
-			draw_line(p[1], p[2], p[3].darkened(0.12 - 0.12 * p[0]), 7.5)
-		x += step
-	draw_set_transform(Vector2.ZERO)
+## Bones laid end to end, tilting to and fro, centred so both ends are cut off alike.
+func _draw_bones(from: Vector2, to: Vector2) -> void:
+	var along := (to - from).normalized()
+	var length := from.distance_to(to)
+	var count := ceili(length / BONE_GAP) + 1
+	for i in count:
+		var at := from + along * (length / 2.0 + (i - (count - 1) / 2.0) * BONE_GAP)
+		var angle := along.angle() + (0.24 if i % 2 else -0.24)
+		Treats.draw_bone(self, at, angle, 0.92, Color("23130a"), 2.5)
+		Treats.draw_bone(self, at + Vector2(0, 1.5), angle, 0.92, Color("c9a878"))
+		Treats.draw_bone(self, at, angle, 0.92, Color("fff1d0"), -0.8)
 
 
 func _draw_logo() -> void:

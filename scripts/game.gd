@@ -10,7 +10,7 @@ const Treats := preload("res://scripts/treats.gd")
 const Tile := preload("res://scripts/tile.gd")
 const Layout := preload("res://scripts/layout.gd")
 const Decor := preload("res://scripts/decor.gd")
-const SpoolShelf := preload("res://scripts/spool_shelf.gd")
+const PawMeter := preload("res://scripts/paw_meter.gd")
 const HighScores := preload("res://scripts/high_scores.gd")
 const SavedGame := preload("res://scripts/saved_game.gd")
 const Mode := Board.Mode
@@ -56,7 +56,7 @@ static var HELP_TOUCH := HELP.replace("Click", "Tap").replace("click", "tap").ge
 @onready var treats: Treats = %Treats
 @onready var bookmark_label: Label = %BookmarkLabel
 @onready var echo_label: Label = %Echo
-@onready var shelf: SpoolShelf = %SpoolShelf
+@onready var level_meter: PawMeter = %PawMeter
 @onready var score_label: Label = %Score
 @onready var word_label: Label = %Word
 @onready var level_label: Label = %Level
@@ -362,7 +362,7 @@ func _relayout() -> void:
 		_refresh_panel()
 	decor.board_rect = Rect2(stage.position + _layout.items.BoardView.position, Layout.BOARD_SIZE)
 	decor.logo_rect = Rect2(stage.position + _layout.logo.position, _layout.logo.size)
-	decor.braids = _layout.braids.map(_stretch_braid.bind(Vector2(units)))
+	decor.bones = _layout.bones.map(_stretch_bones.bind(Vector2(units)))
 	decor.queue_redraw()
 	_fit_card()
 
@@ -376,10 +376,10 @@ func _safe_area(pixels: Vector2) -> Rect2:
 	return safe if safe.has_area() else whole
 
 
-## Layouts give a braid's position along one axis; it runs edge to edge on the other.
-func _stretch_braid(braid: Array, units: Vector2) -> Array:
-	var from: Vector2 = braid[0] + stage.position
-	return [Vector2(from.x, 0), Vector2(from.x, units.y)] if braid[0].x == braid[1].x \
+## Layouts give a row of bones' position along one axis; it runs edge to edge on the other.
+func _stretch_bones(row: Array, units: Vector2) -> Array:
+	var from: Vector2 = row[0] + stage.position
+	return [Vector2(from.x, 0), Vector2(from.x, units.y)] if row[0].x == row[1].x \
 			else [Vector2(0, from.y), Vector2(units.x, from.y)]
 
 
@@ -479,7 +479,7 @@ func _refresh_panel() -> void:
 	treats.count = board.treats
 	mascot.treating = board.treats >= Board.TREATS_FULL
 	level_label.text = "LEVEL %d" % board.level
-	shelf.progress = float(board.level_points) / board.level_goal()
+	level_meter.progress = float(board.level_points) / board.level_goal()
 	bonus_label.text = "%s  +%d" % [board.bonus_word, board.bonus_value()]
 	if board.last_word == "":
 		echo_label.text = "ECHO\n-"

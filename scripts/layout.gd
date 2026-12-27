@@ -31,7 +31,7 @@ static func pick(screen: Vector2) -> Shape:
 
 
 ## Returns {size, items: {node name: Rect2}, fonts: {node name: size}, logo: Rect2,
-## braids: [[from, to]]} plus the
+## bones: [[from, to]]} plus the
 ## sizes used on cards, where phones need thumb-sized buttons. `height` only matters in portrait, where
 ## tall phones have room to spare.
 static func build(shape: Shape, height: float = 0.0) -> Dictionary:
@@ -51,7 +51,7 @@ static func _landscape() -> Dictionary:
 			Score = Rect2(16, 138, 260, 48),
 			Word = Rect2(16, 191, 208, 42), Clear = Rect2(230, 191, 46, 42),
 			Submit = Rect2(16, 238, 260, 52),
-			Level = Rect2(16, 293, 260, 24), SpoolShelf = Rect2(16, 318, 260, 54),
+			Level = Rect2(16, 293, 260, 24), PawMeter = Rect2(16, 318, 260, 54),
 			BonusTitle = Rect2(16, 375, 260, 22), Bonus = Rect2(16, 398, 260, 38),
 			Mascot = Rect2(16, 446, 148, 240),
 			BookmarkLabel = Rect2(168, 442, 112, 22), Bookmark = Rect2(170, 466, 108, 108),
@@ -60,7 +60,7 @@ static func _landscape() -> Dictionary:
 		},
 		fonts = { Score = 36, Word = 26, Submit = 30, Bonus = 24, Echo = 20, NewGame = 22 },
 		logo = Rect2(16, 8, 260, 128),
-		braids = [[Vector2(303, -1), Vector2(303, 1)]],
+		bones = [[Vector2(303, -1), Vector2(303, 1)]],
 		card_width = 920.0, body_font = 19,
 		button = Vector2(150, 54), button_font = 24, minor = Vector2(120, 38), minor_font = 18,
 	}
@@ -72,7 +72,7 @@ static func _wide() -> Dictionary:
 		items = {
 			BoardView = Rect2(Vector2(672, 16), BOARD_SIZE),
 			Score = Rect2(16, 146, 296, 66),
-			Level = Rect2(16, 224, 296, 28), SpoolShelf = Rect2(16, 254, 296, 58),
+			Level = Rect2(16, 224, 296, 28), PawMeter = Rect2(16, 254, 296, 58),
 			BonusTitle = Rect2(16, 334, 296, 24), Bonus = Rect2(16, 360, 296, 58),
 			Echo = Rect2(16, 434, 296, 124), Treats = Rect2(16, 574, 296, 108),
 			NewGame = Rect2(16, 700, 200, 84), Help = Rect2(228, 700, 84, 84),
@@ -83,7 +83,7 @@ static func _wide() -> Dictionary:
 		},
 		fonts = { Score = 44, Word = 34, Submit = 46, Bonus = 30, Echo = 26, NewGame = 26 },
 		logo = Rect2(16, 10, 296, 128),
-		braids = [[Vector2(652, -1), Vector2(652, 1)]],
+		bones = [[Vector2(652, -1), Vector2(652, 1)]],
 		card_width = 1000.0, body_font = 24,
 		button = Vector2(200, 76), button_font = 28, minor = Vector2(170, 64), minor_font = 24,
 	}
@@ -104,7 +104,7 @@ static func _portrait(height: float) -> Dictionary:
 		items = {
 			Score = Rect2(290, top + 8, 190, 60),
 			NewGame = Rect2(490, top + 8, 134, 60), Help = Rect2(634, top + 8, 62, 60),
-			Level = Rect2(290, top + 70, 406, 26), SpoolShelf = Rect2(290, top + 96, 406, 58),
+			Level = Rect2(290, top + 70, 406, 26), PawMeter = Rect2(290, top + 96, 406, 58),
 			BonusTitle = Rect2(24, bonus, 170, 44), Bonus = Rect2(204, bonus, 492, 44),
 			BoardView = Rect2(Vector2(24, board), BOARD_SIZE),
 			Word = Rect2(24, word, 344, 68), Clear = Rect2(378, word, 68, 68),
@@ -115,7 +115,7 @@ static func _portrait(height: float) -> Dictionary:
 		},
 		fonts = { Score = 36, Word = 34, Submit = 36, Bonus = 28, Echo = 23, NewGame = 22 },
 		logo = Rect2(20, top + 8, 256, 140),
-		braids = [[Vector2(-1, board - 14), Vector2(1, board - 14)], [Vector2(-1, board + 782), Vector2(1, board + 782)]],
+		bones = [[Vector2(-1, board - 14), Vector2(1, board - 14)], [Vector2(-1, board + 782), Vector2(1, board + 782)]],
 		card_width = 680.0, body_font = 26,
 		button = Vector2(180, 76), button_font = 26, minor = Vector2(150, 64), minor_font = 24,
 	}

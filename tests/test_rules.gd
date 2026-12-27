@@ -202,6 +202,7 @@ func test_bonus() -> void:
 	for n: int in BonusWords.BY_LENGTH:
 		for w: String in BonusWords.BY_LENGTH[n]:
 			check(w.length() == n and lex.is_word(w), "bonus word " + w)
+	check("chip" in BonusWords.BY_LENGTH[4] and lex.is_word("CHIP") and not lex.is_name("chip"), "Chip's own name counts")
 	var b := Board.new(lex, Board.Mode.CLASSIC, 10)
 	b.bonus_word = "YARN"
 	var res := b.play(rig(b, 1, 0, ["Y", "A", "R", "N"]))
