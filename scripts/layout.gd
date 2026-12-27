@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## PORTRAIT:  phone or tablet held upright. Board in the middle, controls under the thumbs.
 ## LANDSCAPE: tablets on their side and ordinary PC windows. One panel left of the board.
-## WIDE:      phones on their side and widescreen monitors. A panel on each side.
+## WIDE:      phones on their side and widescreen monitors. A roomier, two-column left panel.
 
 enum Shape { PORTRAIT, LANDSCAPE, WIDE }
 
@@ -21,7 +21,7 @@ static func scale_for(shape: Shape, screen: Vector2) -> float:
 	return minf(screen.x / design.x, screen.y / design.y)
 
 
-## The shape that shows the biggest tiles; WIDE when the extra panel fits at no cost.
+## The shape that shows the biggest tiles; WIDE when the roomier panel fits at no cost.
 static func pick(screen: Vector2) -> Shape:
 	var wide := scale_for(Shape.WIDE, screen)
 	var landscape := scale_for(Shape.LANDSCAPE, screen)
@@ -70,20 +70,20 @@ static func _wide() -> Dictionary:
 	return {
 		size = DESIGN[Shape.WIDE],
 		items = {
-			BoardView = Rect2(Vector2(344, 16), BOARD_SIZE),
+			BoardView = Rect2(Vector2(672, 16), BOARD_SIZE),
 			Score = Rect2(16, 146, 296, 66),
 			Level = Rect2(16, 224, 296, 28), SpoolShelf = Rect2(16, 254, 296, 58),
 			BonusTitle = Rect2(16, 334, 296, 24), Bonus = Rect2(16, 360, 296, 58),
 			Echo = Rect2(16, 440, 296, 130),
 			NewGame = Rect2(16, 700, 200, 84), Help = Rect2(228, 700, 84, 84),
-			Word = Rect2(1048, 16, 296, 70),
-			Submit = Rect2(1048, 98, 296, 120), Clear = Rect2(1048, 230, 296, 74),
-			BookmarkLabel = Rect2(1048, 330, 296, 26), Bookmark = Rect2(1132, 360, 128, 128),
-			Mascot = Rect2(1096, 516, 200, 268),
+			Word = Rect2(332, 16, 296, 70),
+			Submit = Rect2(332, 98, 296, 120), Clear = Rect2(332, 230, 296, 74),
+			BookmarkLabel = Rect2(332, 330, 296, 26), Bookmark = Rect2(416, 360, 128, 128),
+			Mascot = Rect2(380, 516, 200, 268),
 		},
 		fonts = { Score = 44, Word = 34, Submit = 46, Bonus = 30, Echo = 26, NewGame = 26 },
 		logo = Rect2(16, 10, 296, 128),
-		braids = [[Vector2(328, -1), Vector2(328, 1)], [Vector2(1032, -1), Vector2(1032, 1)]],
+		braids = [[Vector2(652, -1), Vector2(652, 1)]],
 		card_width = 1000.0, body_font = 24,
 		button = Vector2(200, 76), button_font = 28, minor = Vector2(170, 64), minor_font = 24,
 	}
