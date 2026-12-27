@@ -14,6 +14,7 @@ const PawMeter := preload("res://scripts/paw_meter.gd")
 const HighScores := preload("res://scripts/high_scores.gd")
 const CloudScores := preload("res://scripts/cloud_scores.gd")
 const SavedGame := preload("res://scripts/saved_game.gd")
+const ScreenWake := preload("res://scripts/screen_wake.gd")
 const Mode := Board.Mode
 
 const AUTOSAVE_EVERY := 5.0  ## Action moves on between words too, so it also saves on the clock.
@@ -78,6 +79,7 @@ var lexicon := Lexicon.new()
 var board: Board
 var scores := HighScores.new()
 var cloud := CloudScores.new(scores)
+var screen_wake := ScreenWake.new()
 var saved := SavedGame.new("user://saved_game.cfg")
 var autosaved := SavedGame.new("user://autosave.cfg")
 var playing := false
@@ -112,6 +114,7 @@ func _ready() -> void:
 	initials_edit.text_submitted.connect(func(_text: String) -> void: _save_score())
 	cloud.updated.connect(_on_cloud_updated)
 	add_child(cloud)
+	add_child(screen_wake)
 	%NewGame.pressed.connect(_on_panel_button.bind(show_menu))
 	%Help.pressed.connect(_on_panel_button.bind(show_help))
 	board = Board.new(lexicon)
@@ -266,6 +269,7 @@ func _process(delta: float) -> void:
 	score_label.text = str(roundi(_shown_score))
 	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 		_dodge_keyboard(_keyboard_height())
+	screen_wake.playing = playing and not overlay.visible
 	if not playing or overlay.visible:
 		return
 	var result := board.tick(minf(delta, 0.1))  # a stall or app switch must not burn the board down
