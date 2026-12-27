@@ -273,6 +273,21 @@ func test_bookmark() -> void:
 	var care := [path[0], path[1], fire, path[2]]
 	check(b.is_playable(care), "bookmark slips into the middle of a word")
 	check(b.is_playable([fire, path[1], path[0], path[2]]) == false, "still needs a real word")
+	var cae: Array = [path[0], path[1], path[2]]
+	check(b.weaves(cae)[0] == care, "weave finds the place in the middle")
+	check(b.weaves([path[0], path[1]])[0].back() == fire, "weave finds the end")
+	check(b.weaves([path[0]]).is_empty() and b.weaves([]).is_empty(), "nothing fits")
+	var spells := func(wanted: int = -1) -> Array: return b.weaves(cae, wanted).map(Board.spell)
+	fire.letter = "S"
+	path[0].letter = "T"; path[1].letter = "O"; path[2].letter = "P"
+	check(spells.call(0) == ["STOP", "TOPS"] and spells.call(3) == ["TOPS", "STOP"], "the asked-for place leads")
+	b.bonus_word = "TOPS"
+	check(spells.call() == ["TOPS", "STOP"], "otherwise the bonus word leads")
+	b.bonus_word = ""
+	path[0].letter = "L"; path[1].letter = "U"; path[2].letter = "T"
+	check(spells.call()[0] in ["LUST", "LUTS"], "a rude word is not put forward")
+	fire.letter = "R"
+	path[0].letter = "C"; path[1].letter = "A"; path[2].letter = "E"
 	var far := b.tile_at(Vector2i(6, 6))
 	check(b.trim_path([path[0], fire, far]).size() == 2, "bookmark is not a bridge")
 	var res := b.play(care)

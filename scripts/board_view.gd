@@ -26,7 +26,8 @@ const COLORS := {
 const SELECTED := [Color("f8d592"), Color("fff0a8"), Color("fff8dc"), Color(1.0, 0.95, 0.7, 0.35)]
 
 var board: Board
-var path: Array = []
+var path: Array = []  ## Chosen grid tiles, in order.
+var using_bookmark := false  ## The next word must include the bookmarked letter.
 var enabled := false
 var bookmark: Control  ## Dropping a dragged tile here stows it.
 
@@ -40,6 +41,9 @@ var _time := 0.0
 var _shake := 0.0
 var _doom := 0.0
 var _drag_origin: Tile
+var _fits: Array = []  ## Ways the bookmarked letter completes `path`, best first.
+var _fit := 0  ## Which of them is showing.
+var _bookmark_at := -1  ## How many letters were chosen when the player asked for the bookmark.
 var _dragged := false  ## This press has swept across tiles, so letting go plays the word.
 
 
@@ -57,7 +61,7 @@ func show_board(p_board: Board) -> void:
 	_sparks.clear()
 	_notes.clear()
 	_doom = 0.0
-	set_path([])
+	clear()
 	refill()
 
 
@@ -65,7 +69,42 @@ func show_board(p_board: Board) -> void:
 
 func set_path(p_path: Array) -> void:
 	path = p_path
+	using_bookmark = using_bookmark and board.stowed != null
+	_fits = board.weaves(path, _bookmark_at) if using_bookmark else []
+	_fit = 0
 	path_changed.emit(path)
+
+
+## What would be played right now: empty if the bookmark is in use but fits nowhere.
+func word_path() -> Array:
+	if not using_bookmark:
+		return path
+	return [] if _fits.is_empty() else _fits[_fit]
+
+
+func use_bookmark(on: bool) -> void:
+	using_bookmark = on
+	_bookmark_at = path.size() if on and not path.is_empty() else -1
+	set_path(path)
+
+
+## Each tap on a full bookmark: use it, then try its other fits in turn, then stop.
+func tap_bookmark() -> void:
+	if using_bookmark and _fit + 1 < _fits.size():
+		_fit += 1
+		path_changed.emit(path)
+	else:
+		use_bookmark(not using_bookmark)
+
+
+## "1 OF 2" while there is a choice of fits, otherwise "".
+func fit_label() -> String:
+	return "%d OF %d" % [_fit + 1, _fits.size()] if _fits.size() > 1 else ""
+
+
+func clear() -> void:
+	using_bookmark = false
+	set_path([])
 
 
 func undo() -> void:
@@ -81,19 +120,24 @@ func _gui_input(event: InputEvent) -> void:
 			if event.canceled:
 				pass  # the phone took over the touch (a call, a system gesture): keep the letters
 			elif _drag_origin and _over_bookmark(event.position):
-				stow_requested.emit(_drag_origin)
-			elif _dragged and board.is_playable(path):
+				if board.stowed:  # letters dragged onto a full slot: use what's in it
+					use_bookmark(true)
+					if board.is_playable(word_path()):
+						submit_requested.emit()
+				else:
+					stow_requested.emit(_drag_origin)
+			elif _dragged and board.is_playable(word_path()):
 				submit_requested.emit()
 			_drag_origin = null
 			_dragged = false
 			bookmark.drop_hint = false
 	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
-			set_path([])
+			clear()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			_dragged = false
 			_drag_origin = board.tile_at(_cell_at(event.position))
-			press(_drag_origin)
+			_press(_drag_origin)
 	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		bookmark.drop_hint = _drag_origin != null and _over_bookmark(event.position)
 		var cell := _cell_at(event.position)
@@ -106,8 +150,7 @@ func _over_bookmark(point: Vector2) -> bool:
 	return bookmark.get_global_rect().has_point(get_global_transform() * point)
 
 
-## A click on a tile, whether on the grid or in the bookmark.
-func press(tile: Tile) -> void:
+func _press(tile: Tile) -> void:
 	if tile == null:
 		return
 	var i := path.find(tile)
@@ -305,7 +348,7 @@ func _draw() -> void:
 			_draw_fire(self, entry[0], entry[1])
 	var from: Tile = null
 	var via_bookmark := false
-	for tile: Tile in path:
+	for tile: Tile in (path if _fits.is_empty() else _fits[_fit]):
 		if tile == board.stowed:
 			via_bookmark = true
 			continue
@@ -332,7 +375,7 @@ func _draw() -> void:
 
 ## Used by the bookmark slot, which shows its tile exactly as the grid would.
 func draw_tile_on(on: CanvasItem, center: Vector2, tile: Tile) -> void:
-	_draw_tile(on, center, tile.letter, tile.kind, tile in path)
+	_draw_tile(on, center, tile.letter, tile.kind, using_bookmark)
 	if tile.kind == Kind.FIRE:
 		_draw_fire(on, tile, center)
 

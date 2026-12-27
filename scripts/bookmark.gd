@@ -20,7 +20,12 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("22120a"))
-	draw_rect(Rect2(Vector2.ZERO, size), Color("ffe14a") if drop_hint else Color("8a5a30"), false, 5.0)
+	var rim := Color("8a5a30")
+	if drop_hint:
+		rim = Color("ffe14a")
+	elif view and view.using_bookmark:  # lit while its letter is in use
+		rim = Color("18e02c").lerp(Color("c9ffcf"), 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006))
+	draw_rect(Rect2(Vector2.ZERO, size), rim, false, 7.0 if view and view.using_bookmark else 5.0)
 	if view == null or view.board == null:
 		return
 	if view.board.stowed:

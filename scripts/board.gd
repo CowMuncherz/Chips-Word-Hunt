@@ -256,6 +256,29 @@ func stow(tile: Tile) -> bool:
 	return true
 
 
+## Every word made by slipping the bookmarked letter somewhere into `path`, as full paths,
+## best first. A fit at position `wanted` (where the player asked for it) leads; then more
+## points or the bonus word; and a rude word never leads if there is another choice.
+func weaves(path: Array, wanted: int = -1) -> Array:
+	var fits := []
+	if stowed == null or path.is_empty():
+		return fits
+	for i in path.size() + 1:
+		var trial := path.duplicate()
+		trial.insert(i, stowed)
+		if not is_playable(trial):
+			continue
+		var word := spell(trial)
+		var rank := play_points(trial) + (bonus_value() if word == bonus_word else 0)
+		if word in BonusWords.NOT_SUGGESTED:
+			rank -= 1000000
+		if i == wanted:
+			rank += 10000000
+		fits.append([rank, -i, trial])
+	fits.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0] or (a[0] == b[0] and a[1] > b[1]))
+	return fits.map(func(f: Array) -> Array: return f[2])
+
+
 ## New letters everywhere, at the price of a rush of fire tiles along the top.
 func scramble() -> Array:
 	if lost:

@@ -21,13 +21,15 @@ const HELP := """[b][color=#ffd23c]Making words[/color][/b]  Drag across [b]touc
 
 [b][color=#ffd23c]Echo[/color][/b]  Follow a word with one that [b]starts with the same letter[/b] or [b]ends in the same two letters[/b] and it pays x1.25, then x1.5, up to x2 as you keep it going.
 
-[b][color=#ffd23c]Bookmark[/color][/b]  Drag a tile to the bookmark (or select it and click the slot) to set it aside, even one on fire. Click it later to slip that letter in anywhere in a word. Only using it frees the slot.
+[b][color=#ffd23c]Bookmark[/color][/b]  Drag a tile to the bookmark to save it, even one on fire.
+
+[b][color=#ffd23c]Using it[/color][/b]  [b]Click the bookmark[/b] so it lights up, then spell with the other letters. With S saved, linking L-U-T makes LU[lb]S[rb]T. Click it partway through a word to put the letter right there. Click again to try another spot or to stop using it.
 
 [b][color=#ffd23c]Fire[/color][/b]  [color=#ff8a4a]Fire tiles[/color] burn down their column. Use them in a word to put them out. If one is on the bottom row, use it in your [b]next word[/b] (Classic) or within [b]10 seconds[/b] (Action), or the game is over. Short words attract fire in Classic.
 
 [b][color=#ffd23c]Stuck?[/color][/b]  Click the beagle for new letters, but it brings a rush of fire.
 
-[b][color=#ffd23c]Keys[/color][/b]  Enter submit   Backspace undo   Esc clear"""
+[b][color=#ffd23c]Keys[/color][/b]  Enter submit   Space use bookmark   Backspace undo   Esc clear"""
 
 static var HELP_TOUCH := HELP.replace("Click", "Tap").replace("click", "tap").get_slice("\n\n[b][color=#ffd23c]Keys", 0)
 
@@ -40,6 +42,7 @@ static var HELP_TOUCH := HELP.replace("Click", "Tap").replace("click", "tap").ge
 @onready var view: BoardView = %BoardView
 @onready var mascot: Mascot = %Mascot
 @onready var bookmark: Bookmark = %Bookmark
+@onready var bookmark_label: Label = %BookmarkLabel
 @onready var echo_label: Label = %Echo
 @onready var shelf: SpoolShelf = %SpoolShelf
 @onready var score_label: Label = %Score
@@ -81,7 +84,7 @@ func _ready() -> void:
 	bookmark.view = view
 	bookmark.pressed.connect(_on_bookmark_pressed)
 	submit_button.pressed.connect(submit)
-	clear_button.pressed.connect(func() -> void: view.set_path([]))
+	clear_button.pressed.connect(view.clear)
 	mascot.pressed.connect(_on_mascot_pressed)
 	initials_edit.text_changed.connect(_on_initials_changed)
 	initials_edit.text_submitted.connect(func(_text: String) -> void: _save_score())
@@ -110,7 +113,7 @@ func start(mode: Mode) -> void:
 func submit() -> void:
 	if not playing or overlay.visible or view.path.is_empty():
 		return
-	var result := board.play(view.path)
+	var result := board.play(view.word_path())
 	if result.is_empty():
 		view.reject()
 		return
@@ -126,17 +129,18 @@ func _stow(tile: Tile) -> void:
 	if board.stow(tile):
 		view.set_path([])
 		view.refill()
+		view.note("Saved! Tap it to use it", view.size / 2.0, Color("d9b0ff"), 44)
 		_refresh_panel()
 	else:
 		view.reject()
 
 
-## Empty slot: put the selected tile away. Full slot: use its letter as the next one.
+## Empty slot: put the selected tile away. Full slot: use its letter, or stop using it.
 func _on_bookmark_pressed() -> void:
 	if not playing or overlay.visible:
 		return
 	if board.stowed:
-		view.press(board.stowed)
+		view.tap_bookmark()
 	elif view.path.size() == 1:
 		_stow(view.path[0])
 
@@ -170,6 +174,13 @@ func _process(delta: float) -> void:
 		_finish()
 
 
+## A second finger can tap the bookmark while the first is still dragging.
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and event.pressed and event.index > 0 \
+			and bookmark.get_global_rect().has_point(event.position) and board.stowed:
+		_on_bookmark_pressed()
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.is_pressed():
 		return
@@ -183,8 +194,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			submit()
 		KEY_BACKSPACE:
 			view.undo()
+		KEY_SPACE:
+			if board.stowed:
+				_on_bookmark_pressed()
 		KEY_ESCAPE:
-			view.set_path([])
+			view.clear()
 		_:
 			return
 	get_viewport().set_input_as_handled()
@@ -233,6 +247,8 @@ func _relayout() -> void:
 		stage.get_node(item).add_theme_font_size_override("font_size", _layout.fonts[item])
 	clear_button.text = "CLEAR" if clear_button.size.x > 120.0 else "X"
 
+	if board:
+		_fit_word()
 	decor.board_rect = Rect2(stage.position + _layout.items.BoardView.position, Layout.BOARD_SIZE)
 	decor.logo_rect = Rect2(stage.position + _layout.logo.position, _layout.logo.size)
 	decor.braids = _layout.braids.map(_stretch_braid.bind(Vector2(units)))
@@ -296,15 +312,47 @@ func _dodge_keyboard(keyboard_pixels: int) -> void:
 # --- Panel --------------------------------------------------------------------
 
 func _on_path_changed(path: Array) -> void:
-	var word := Board.spell(path)
-	var good := board.is_playable(path)
-	word_label.text = "%s = %d" % [word, board.play_points(path)] if good else word
+	var full := view.word_path()
+	var good := board.is_playable(full)
+	if good:
+		word_label.text = "%s = %d" % [_spell_marked(full), board.play_points(full)]
+	elif view.using_bookmark:
+		word_label.text = ("%s + [%s]" % [Board.spell(path), board.stowed.letter.to_upper()]).strip_edges()
+	else:
+		word_label.text = Board.spell(path)
+	_fit_word()
 	word_label.modulate = Color.WHITE if good else Color(1, 1, 1, 0.55)
 	submit_button.disabled = not good
-	clear_button.disabled = path.is_empty()
+	clear_button.disabled = path.is_empty() and not view.using_bookmark
+	_label_bookmark()
+
+
+## The word with the bookmarked letter in brackets, so its place is clear.
+func _spell_marked(path: Array) -> String:
+	var text := ""
+	for tile: Tile in path:
+		text += "[%s]" % tile.letter.to_upper() if tile == board.stowed else tile.letter.to_upper()
+	return text
+
+
+## Shrinks long words to stay inside their box.
+func _fit_word() -> void:
+	var font := word_label.get_theme_font("font")
+	var font_size: int = _layout.fonts.Word
+	while font_size > 12 and font.get_string_size(word_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > word_label.size.x - 20.0:
+		font_size -= 1
+	word_label.add_theme_font_size_override("font_size", font_size)
+
+
+func _label_bookmark() -> void:
+	bookmark_label.text = "BOOKMARK" if board.stowed == null else "TAP TO USE"
+	if view.using_bookmark:
+		bookmark_label.text = view.fit_label() if view.fit_label() != "" else "IN USE"
+	bookmark_label.modulate = Color("8dff9a") if view.using_bookmark else Color.WHITE
 
 
 func _refresh_panel() -> void:
+	_label_bookmark()
 	level_label.text = "LEVEL %d" % board.level
 	shelf.progress = float(board.level_points) / board.level_goal()
 	bonus_label.text = "%s  +%d" % [board.bonus_word, board.bonus_value()]

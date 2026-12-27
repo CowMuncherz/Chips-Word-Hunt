@@ -12,3 +12,7 @@ const BY_LENGTH := {
 		"fabric", "letter", "riddle", "legend", "phrase", "saddle", "garden", "forest",
 		"meadow", "silver", "copper", "candle", "basket", "orange", "rabbit", "falcon"],
 }
+
+## Playable, but the game won't put them forward itself when the bookmark offers a choice.
+const NOT_SUGGESTED := ["SLUT", "SLUTS", "SHIT", "SHITS", "CUNT", "CUNTS", "FUCK", "FUCKS", "COCK", "COCKS",
+	"DICK", "DICKS", "TITS", "TWAT", "TWATS", "WHORE", "WHORES", "PISS", "RAPE", "RAPES", "RAPED", "TURD", "TURDS"]

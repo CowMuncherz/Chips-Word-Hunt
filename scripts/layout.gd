@@ -61,7 +61,7 @@ static func _landscape() -> Dictionary:
 		fonts = { Score = 36, Word = 26, Submit = 30, Bonus = 24, Echo = 20, NewGame = 22 },
 		logo = Rect2(16, 8, 260, 128),
 		braids = [[Vector2(303, -1), Vector2(303, 1)]],
-		card_width = 780.0, body_font = 19,
+		card_width = 920.0, body_font = 19,
 		button = Vector2(150, 54), button_font = 24, minor = Vector2(120, 38), minor_font = 18,
 	}
 
