@@ -16,7 +16,7 @@ Chip's Word Hunt is a word puzzle game in the spirit of Bookworm, watched over b
 
 ## How to play
 
-- **Make words** of three or more letters by dragging across touching tiles, then let go to play the word. Or tap the tiles one by one, then Submit. Tap the last letter again to take it off.
+- **Make words** of three or more letters by dragging across touching tiles, then let go to play the word. Or tap the tiles one by one, then Submit. Tap the last letter again to take it off. Names of people and places don't count, unless they are everyday words too, like ROSE.
 - **Go long.** Words of 5, 6, 7 and 8 or more letters earn green, gold, sapphire and diamond tiles, which boost any word that uses them.
 - **Watch the fire.** Burning tiles eat down through their column. Use them in a word to put them out. Ignore one on the bottom row and the game is over.
 - **Weave tightly.** A word that turns three or more times, or packs four letters in a row into a 2x2 box, scores x1.25, or x1.5 for both. The arrows turn gold when you have it.
@@ -28,7 +28,7 @@ Chip's Word Hunt is a word puzzle game in the spirit of Bookworm, watched over b
 
 **Classic** has no clock: fire moves after each word. In **Action** it burns in real time. Each mode keeps its own top ten, saved on your device.
 
-To stop partway, open the **Menu** and choose **Save game**, then **Load game** when you come back. There is room for one saved game, kept on the device and browser you saved it with.
+The game saves itself after every move, so if you close it, choose **Continue** next time. You can also keep one game of your own: open the **Menu** and choose **Save game**, then **Load game** to go back to it. Saves stay on the device and browser you used.
 
 To make it feel like an app on a phone, open the game in your browser and choose **Add to Home Screen**.
 
@@ -44,6 +44,6 @@ Every push to `main` is tested, built and published to the link above.
 
 ## Credits
 
-- Word list: ENABLE, public domain
+- Word list: ENABLE, public domain, without words best known as names
 - Title font: [Lilita One](fonts/LilitaOne-OFL.txt) by Juan Montoreano, SIL Open Font License
 - Editor plugin in `addons/godot_ai`: Godot AI, MIT License

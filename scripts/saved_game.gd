@@ -1,5 +1,6 @@
 extends RefCounted
-## The one saved game, kept in a small file until another is saved over it.
+## One saved game in a small file. There are two: the one the player saves by hand, and the
+## automatic one that keeps up with the game being played.
 
 const Board := preload("res://scripts/board.gd")
 const Lexicon := preload("res://scripts/lexicon.gd")
@@ -8,7 +9,7 @@ var _path: String
 var _file := ConfigFile.new()
 
 
-func _init(path: String = "user://saved_game.cfg") -> void:
+func _init(path: String) -> void:
 	_path = path
 	_file.load(_path)  # a missing file just means nothing is saved
 
@@ -35,6 +36,13 @@ func write(board: Board, date: String) -> bool:
 	if error != OK:
 		push_warning("The game could not be saved: %s" % error_string(error))
 	return error == OK
+
+
+## Emptied rather than deleted: browsers only store a change when a file is written.
+func erase() -> void:
+	if exists():
+		_file.clear()
+		_file.save(_path)
 
 
 ## The saved game, ready to play, or null if there is none or the file is damaged.

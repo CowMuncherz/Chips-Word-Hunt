@@ -15,9 +15,10 @@ const HighScores := preload("res://scripts/high_scores.gd")
 const SavedGame := preload("res://scripts/saved_game.gd")
 const Mode := Board.Mode
 
+const AUTOSAVE_EVERY := 5.0  ## Action moves on between words too, so it also saves on the clock.
 const MODE_NAME := { Mode.CLASSIC: "Classic", Mode.ACTION: "Action" }
 
-const HELP := """[b][color=#ffd23c]Making words[/color][/b]  Drag across [b]touching tiles[/b] to spell a word of 3 or more letters, and let go to play it. Or click them one by one, then SUBMIT. Click the last letter again to take it off. More dots on a tile means more points.
+const HELP := """[b][color=#ffd23c]Making words[/color][/b]  Drag across [b]touching tiles[/b] to spell a word of 3 or more letters, and let go to play it. Or click them one by one, then SUBMIT. Click the last letter again to take it off. More dots on a tile means more points. [b]Names[/b] of people and places don't count, unless they are everyday words too, like ROSE.
 
 [b][color=#ffd23c]Bonus tiles[/color][/b]  Longer words earn tiles that boost any word using them: 5 letters [color=#8fe06a]green[/color], 6 [color=#ffd23c]gold[/color], 7 [color=#7ab4ff]sapphire[/color], 8+ [color=#d3f4fb]diamond[/color].
 
@@ -37,7 +38,7 @@ const HELP := """[b][color=#ffd23c]Making words[/color][/b]  Drag across [b]touc
 
 [b][color=#ffd23c]Stuck?[/color][/b]  Click Chip to change the whole board, but it brings a rush of fire.
 
-[b][color=#ffd23c]Saving[/color][/b]  Open the MENU to save your game, and to load it again later. There is room for one saved game.
+[b][color=#ffd23c]Saving[/color][/b]  Your game saves itself after every move. If you close it, choose Continue next time. You can also keep one game of your own with Save game in the MENU, and go back to it with Load game.
 
 [b][color=#ffd23c]Keys[/color][/b]  Enter submit   Space use bookmark   D dig   Backspace undo   Esc clear"""
 
@@ -75,10 +76,13 @@ static var HELP_TOUCH := HELP.replace("Click", "Tap").replace("click", "tap").ge
 var lexicon := Lexicon.new()
 var board: Board
 var scores := HighScores.new()
-var saved := SavedGame.new()
+var saved := SavedGame.new("user://saved_game.cfg")
+var autosaved := SavedGame.new("user://autosave.cfg")
 var playing := false
 var _shown_score := 0.0
 var _ending := false
+var _moved := false  ## Until the first move, the automatic save still holds the last game.
+var _autosave_in := AUTOSAVE_EVERY
 var _end_date := ""
 var _layout := {}
 var _back := Callable()  ## What the Back button (or Esc) does while a card is open.
@@ -123,6 +127,7 @@ func start(mode: Mode) -> void:
 func _play(p_board: Board) -> void:
 	board = p_board
 	playing = true
+	_moved = false
 	_shown_score = board.score
 	view.show_board(board)
 	_refresh_panel()
@@ -133,7 +138,7 @@ func _play(p_board: Board) -> void:
 func _save_game(replace: bool = false) -> void:
 	if saved.exists() and not saved.is_same_game(board) and not replace:
 		_back = show_menu
-		_open_overlay("Replace Your Save?", "[center]There is only room for one saved game.\n\n%s\n\nSaving now will replace it.[/center]" % _describe_save(),
+		_open_overlay("Replace Your Save?", "[center]There is only room for one saved game.\n\n%s\n\nSaving now will replace it.[/center]" % _describe_save(saved, "Saved game"),
 				[["Replace it", _save_game.bind(true)], ["Keep it", show_menu]])
 		return
 	var worked := saved.write(board, HighScores.today())
@@ -141,19 +146,32 @@ func _save_game(replace: bool = false) -> void:
 	view.note("Game saved!" if worked else "Couldn't save the game", view.size / 2.0, Color("8dff9a") if worked else Color("ff9a6a"), 56, 2.0)
 
 
-func _load_game() -> void:
-	var loaded: Board = saved.read(lexicon)
+## Keeps the automatic save up with the game, so closing the page loses nothing.
+func _autosave() -> void:
+	_autosave_in = AUTOSAVE_EVERY
+	if playing and _moved and not board.lost:
+		autosaved.write(board, HighScores.today())
+
+
+func _made_move() -> void:
+	_moved = true
+	_autosave()
+
+
+func _load_game(file: SavedGame) -> void:
+	var loaded: Board = file.read(lexicon)
 	if loaded:
 		_play(loaded)
+		_made_move()
 		view.note("Welcome back!", view.size / 2.0, Color("8dff9a"), 56, 2.0)
 	else:
 		_back = show_menu
 		_open_overlay("Can't Load It", "[center]The saved game is damaged and can't be opened.[/center]", [["Menu", show_menu]])
 
 
-func _describe_save() -> String:
-	var info := saved.summary()
-	var text := "Saved game: [b]%s[/b], level %d, [b]%d[/b] points" % [MODE_NAME.get(info.mode, "?"), info.level, info.score]
+func _describe_save(file: SavedGame, label: String) -> String:
+	var info := file.summary()
+	var text := "%s: [b]%s[/b], level %d, [b]%d[/b] points" % [label, MODE_NAME.get(info.mode, "?"), info.level, info.score]
 	return text + (" (%s)" % HighScores.pretty_date(info.date).replace(" ", "\u00a0") if info.date != "" else "")
 
 
@@ -173,6 +191,7 @@ func submit() -> void:
 	view.animate_word(result)
 	mascot.cheer()
 	_refresh_panel()
+	_made_move()
 	if result.treat and board.treats == Board.TREATS_FULL:
 		view.note("Chip can dig! Tap the bones", view.size / 2.0 + Vector2(0, -190), Color("ffe14a"), 38, 2.5)
 	if board.lost:
@@ -188,6 +207,7 @@ func _dig() -> void:
 	view.animate_dig(result)
 	mascot.cheer()
 	_refresh_panel()
+	_made_move()
 
 
 ## A full meter starts a dig (or calls it off); otherwise say how to fill it.
@@ -209,6 +229,7 @@ func _stow(tile: Tile) -> void:
 		view.refill()
 		view.note("Locked in as %s! Tap it to use it" % tile.letter if changing else "Saved! Tap it to use it", view.size / 2.0, Color("d9b0ff"), 44)
 		_refresh_panel()
+		_made_move()
 	else:
 		view.reject()
 
@@ -232,6 +253,7 @@ func _on_mascot_pressed() -> void:
 	view.animate_fire({ burned = [], new_fires = lit })
 	view.note("Scrambled!", view.size / 2.0, Color("d9b0ff"), 60)
 	_refresh_panel()
+	_made_move()
 
 
 func _process(delta: float) -> void:
@@ -251,6 +273,10 @@ func _process(delta: float) -> void:
 		_refresh_panel()
 	if board.lost:
 		_finish()
+	elif board.mode == Mode.ACTION:
+		_autosave_in -= delta
+		if _autosave_in <= 0.0:
+			_autosave()
 
 
 ## A second finger can tap the bookmark while the first is still dragging.
@@ -297,7 +323,10 @@ func _notification(what: int) -> void:
 				_back.call()
 			else:  # already at the front door
 				get_tree().quit()
+		NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_FOCUS_OUT:
+			_autosave()
 		NOTIFICATION_APPLICATION_PAUSED:  # a call came in, or the player switched apps
+			_autosave()
 			if playing and board.mode == Mode.ACTION and not overlay.visible:
 				show_menu()
 
@@ -410,6 +439,8 @@ func _on_path_changed(path: Array) -> void:
 		word_label.text = "%s = %d" % [_spell_marked(full), board.play_points(full)]
 	elif view.using_bookmark:
 		word_label.text = ("%s + [%s]" % [Board.spell(path), board.stowed.letter.to_upper()]).strip_edges()
+	elif lexicon.is_name(Board.spell(path)):
+		word_label.text = "%s: NO NAMES" % Board.spell(path)
 	else:
 		word_label.text = Board.spell(path)
 	_fit_word()
@@ -472,9 +503,12 @@ func show_menu() -> void:
 	var saves := []
 	if playing:
 		saves.append(["Save game", _save_game])
+	elif autosaved.exists():
+		saves.append(["Continue", _load_game.bind(autosaved), &""])  # a full button: it's what most will want
+		best += "\n\n" + _describe_save(autosaved, "Last game")
 	if saved.exists():
-		saves.append(["Load game", _load_game])
-		best += "\n\n" + _describe_save()
+		saves.append(["Load game", _load_game.bind(saved)])
+		best += ("\n" if autosaved.exists() and not playing else "\n\n") + _describe_save(saved, "Saved game")
 	_back = _close_overlay if playing else Callable()
 	_open_overlay("Menu" if playing else "New Game", "[center]Link touching letters into words, and don't let the fire reach the bottom.\n\n[b]Classic[/b]: no clock. Fire burns down after each word.\n[b]Action[/b]: fire burns down in real time.\n%s[/center]" % best, modes, minor, saves)
 
@@ -507,6 +541,7 @@ func show_scores(mode: Mode, highlight: int = -1) -> void:
 
 func _finish() -> void:
 	playing = false
+	autosaved.erase()
 	_ending = true  # the panel buttons wait, so a score is never skipped past
 	view.enabled = false
 	view.clear()

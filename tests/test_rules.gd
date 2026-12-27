@@ -67,6 +67,10 @@ func test_lexicon() -> void:
 		check(lex.is_word(w), w + " is a word")
 	for w in ["lut", "xqz", "", "zzzz"]:
 		check(not lex.is_word(w), w + " is not a word")
+	for w in ["john", "JANE", "Henry", "texas", "japan", "english", "johns", "tammies", "paris"]:
+		check(not lex.is_word(w) and lex.is_name(w), w + " is a name")
+	for w in ["mark", "rose", "bill", "will", "hope", "jack", "china", "turkey", "polish", "may", "robin", "mars", "tone", "lute"]:
+		check(lex.is_word(w) and not lex.is_name(w), w + " still counts")
 	check(lex.has_prefix("BRAI") and not lex.has_prefix("BRX"), "prefix search")
 
 
@@ -329,6 +333,8 @@ func test_saving() -> void:
 		var cells := b.find_word().map(b.locate)
 		var first := b.play(cells.map(b.tile_at))
 		var second := c.play(cells.map(c.tile_at))
+		again.erase()
+		check(not again.exists() and not SavedGame.new(path).exists(), "erased for good")
 		check(first.points == second.points and c.to_dict() == b.to_dict(), "and carries on the same way")
 	var good := Board.new(lex, Board.Mode.CLASSIC, 50).to_dict()
 	check(Board.from_dict(lex, good) != null, "sound data loads")
