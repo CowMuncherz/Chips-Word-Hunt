@@ -4,7 +4,7 @@ extends Control
 const Board := preload("res://scripts/board.gd")
 const Lexicon := preload("res://scripts/lexicon.gd")
 const BoardView := preload("res://scripts/board_view.gd")
-const Skein := preload("res://scripts/skein.gd")
+const Mascot := preload("res://scripts/mascot.gd")
 const Bookmark := preload("res://scripts/bookmark.gd")
 const Tile := preload("res://scripts/tile.gd")
 const Layout := preload("res://scripts/layout.gd")
@@ -25,7 +25,7 @@ const HELP := """[b][color=#ffd23c]Making words[/color][/b]  Click or drag acros
 
 [b][color=#ffd23c]Fire[/color][/b]  [color=#ff8a4a]Fire tiles[/color] burn down their column. Use them in a word to put them out. If one is on the bottom row, use it in your [b]next word[/b] (Classic) or within [b]10 seconds[/b] (Action), or the game is over. Short words attract fire in Classic.
 
-[b][color=#ffd23c]Stuck?[/color][/b]  Click Skein the yarn ball for new letters, but it brings a rush of fire.
+[b][color=#ffd23c]Stuck?[/color][/b]  Click the beagle for new letters, but it brings a rush of fire.
 
 [b][color=#ffd23c]Keys[/color][/b]  Enter submit   Backspace undo   Esc clear"""
 
@@ -38,7 +38,7 @@ static var HELP_TOUCH := HELP.replace("Click", "Tap").replace("click", "tap").ge
 @onready var card_center: CenterContainer = %Center
 @onready var card_scroll: ScrollContainer = %CardScroll
 @onready var view: BoardView = %BoardView
-@onready var skein: Skein = %Skein
+@onready var mascot: Mascot = %Mascot
 @onready var bookmark: Bookmark = %Bookmark
 @onready var echo_label: Label = %Echo
 @onready var shelf: SpoolShelf = %SpoolShelf
@@ -82,7 +82,7 @@ func _ready() -> void:
 	bookmark.pressed.connect(_on_bookmark_pressed)
 	submit_button.pressed.connect(submit)
 	clear_button.pressed.connect(func() -> void: view.set_path([]))
-	skein.pressed.connect(_on_skein_pressed)
+	mascot.pressed.connect(_on_mascot_pressed)
 	initials_edit.text_changed.connect(_on_initials_changed)
 	initials_edit.text_submitted.connect(func(_text: String) -> void: _save_score())
 	%NewGame.pressed.connect(_on_panel_button.bind(show_menu))
@@ -116,7 +116,7 @@ func submit() -> void:
 		return
 	view.set_path([])
 	view.animate_word(result)
-	skein.cheer()
+	mascot.cheer()
 	_refresh_panel()
 	if board.lost:
 		_finish()
@@ -141,7 +141,7 @@ func _on_bookmark_pressed() -> void:
 		_stow(view.path[0])
 
 
-func _on_skein_pressed() -> void:
+func _on_mascot_pressed() -> void:
 	if not playing or overlay.visible:
 		return
 	view.set_path([])
@@ -313,7 +313,7 @@ func _refresh_panel() -> void:
 	else:
 		echo_label.text = "ECHO x%s\n%s...\n...%s" % [
 			board.echo_factor(board.echo_streak + 1), board.last_word[0], board.last_word.right(2)]
-	skein.worried = board.fires().any(board.is_at_bottom)
+	mascot.worried = board.fires().any(board.is_at_bottom)
 
 
 # --- Overlay ------------------------------------------------------------------

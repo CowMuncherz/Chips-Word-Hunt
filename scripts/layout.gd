@@ -53,7 +53,7 @@ static func _landscape() -> Dictionary:
 			Submit = Rect2(16, 248, 260, 54),
 			Level = Rect2(16, 308, 260, 28), SpoolShelf = Rect2(16, 338, 260, 58),
 			BonusTitle = Rect2(16, 402, 260, 24), Bonus = Rect2(16, 428, 260, 40),
-			Skein = Rect2(16, 478, 148, 258),
+			Mascot = Rect2(16, 478, 148, 258),
 			BookmarkLabel = Rect2(168, 474, 112, 24), Bookmark = Rect2(170, 500, 108, 108),
 			Echo = Rect2(170, 618, 108, 118),
 			NewGame = Rect2(16, 744, 200, 46), Help = Rect2(224, 744, 52, 46),
@@ -79,7 +79,7 @@ static func _wide() -> Dictionary:
 			Word = Rect2(1048, 16, 296, 70),
 			Submit = Rect2(1048, 98, 296, 120), Clear = Rect2(1048, 230, 296, 74),
 			BookmarkLabel = Rect2(1048, 330, 296, 26), Bookmark = Rect2(1132, 360, 128, 128),
-			Skein = Rect2(1096, 516, 200, 268),
+			Mascot = Rect2(1096, 516, 200, 268),
 		},
 		fonts = { Score = 44, Word = 34, Submit = 46, Bonus = 30, Echo = 26, NewGame = 26 },
 		logo = Rect2(16, 10, 296, 128),
@@ -91,7 +91,7 @@ static func _wide() -> Dictionary:
 
 static func _portrait(height: float) -> Dictionary:
 	var spare := height - DESIGN[Shape.PORTRAIT].y
-	var footer := 152.0 + minf(spare, 110.0)  # Skein grows first,
+	var footer := 152.0 + minf(spare, 110.0)  # The mascot grows first,
 	var gap := minf((spare - (footer - 152.0)) / 5.0, 60.0)  # then the bands spread out,
 	var top := maxf(spare - (footer - 152.0) - gap * 3.0, 0.0) / 2.0  # then it all centres.
 	var bonus := top + 162.0 + gap * 0.5
@@ -111,7 +111,7 @@ static func _portrait(height: float) -> Dictionary:
 			Submit = Rect2(456, word, 240, 68),
 			BookmarkLabel = Rect2(24, foot, slot, 24), Bookmark = Rect2(24, foot + 26, slot, slot),
 			Echo = Rect2(168, foot, 278, 150),
-			Skein = Rect2(456, foot, 240, footer),
+			Mascot = Rect2(456, foot, 240, footer),
 		},
 		fonts = { Score = 36, Word = 34, Submit = 36, Bonus = 28, Echo = 26, NewGame = 22 },
 		logo = Rect2(20, top + 8, 256, 140),

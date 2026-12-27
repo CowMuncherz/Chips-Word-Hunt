@@ -1,0 +1,88 @@
+extends Control
+## The beagle who minds the board. Clicking it scrambles the letters.
+##
+## Its frames come from assets/animations/mascot.mp4, cut out and packed into one sheet.
+## The clip's ends don't match, so it plays forwards then backwards to loop smoothly.
+
+signal pressed
+
+const SHEET := preload("res://assets/mascot/beagle.webp")
+const FRAME := Vector2(224, 316)
+const SHEET_COLUMNS := 18
+const FRAMES := 96
+const FPS := 12.0
+const SILL := 44.0
+
+var worried := false
+var enabled := true
+
+var _time := 0.0
+var _hop := 0.0
+
+@onready var _caption: Label = $ScrambleLabel
+
+
+func _ready() -> void:
+	resized.connect(_place_caption)
+	_place_caption()
+
+
+func cheer() -> void:
+	_hop = 1.0
+
+
+func _gui_input(event: InputEvent) -> void:
+	if enabled and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		cheer()
+		pressed.emit()
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	_hop = maxf(_hop - delta * 1.6, 0.0)
+	queue_redraw()
+
+
+## Short, wide niches put the caption beside the beagle so it can use the full height.
+func _is_wide() -> bool:
+	return size.x > size.y * 1.2
+
+
+func _place_caption() -> void:
+	if _is_wide():
+		_caption.position = Vector2(size.x * 0.46, 10.0)
+		_caption.size = Vector2(size.x * 0.54 - 14.0, size.y - 20.0)
+	else:
+		_caption.position = Vector2(0, size.y - SILL + 5.0)
+		_caption.size = Vector2(size.x, SILL - 5.0)
+
+
+func _draw() -> void:
+	# Niche with a sill for the beagle to stand on.
+	var sill := 12.0 if _is_wide() else SILL
+	draw_rect(Rect2(Vector2.ZERO, size), Color("22120a"))
+	draw_rect(Rect2(14, 10, size.x - 28, size.y - 10 - sill), Color("4a2c18"))
+	for x: float in [7.0, size.x - 7.0]:
+		draw_line(Vector2(x, 0), Vector2(x, size.y), Color("8a5a30"), 14.0)
+		draw_line(Vector2(x - 3, 0), Vector2(x - 3, size.y), Color("a87440"), 3.0)
+	draw_rect(Rect2(0, size.y - sill, size.x, sill), Color("8a5a30"))
+	draw_rect(Rect2(0, size.y - sill, size.x, 5), Color("b98350"))
+	draw_rect(Rect2(0, 0, size.x, 10), Color("8a5a30"))
+
+	var room := Vector2(size.x * 0.46 if _is_wide() else size.x - 12.0, size.y - sill - 14.0)
+	var fit := minf(room.x / FRAME.x, room.y / FRAME.y)
+	var drawn := FRAME * fit
+	var left := 12.0 if _is_wide() else (size.x - drawn.x) / 2.0
+	var hop := absf(sin(_hop * PI * 2.0)) * 0.1 * drawn.y * _hop
+	hop = minf(hop, size.y - sill - drawn.y - 2.0)  # keep its head inside the niche
+	var shiver := sin(_time * 38.0) * 1.6 if worried else 0.0
+	var feet := size.y - sill + 3.0
+	draw_set_transform(Vector2(left + drawn.x * 0.5, feet), 0.0, Vector2(1.0, 0.16))
+	draw_circle(Vector2.ZERO, drawn.x * 0.34, Color(0, 0, 0, 0.3), true, -1.0, true)
+	draw_set_transform(Vector2.ZERO)
+	draw_texture_rect_region(SHEET, Rect2(Vector2(left + shiver, feet - drawn.y - maxf(hop, 0.0)), drawn), _frame_rect())
+
+
+func _frame_rect() -> Rect2:
+	var index := pingpong(floorf(_time * FPS), FRAMES - 1)
+	return Rect2(Vector2(int(index) % SHEET_COLUMNS, int(index) / SHEET_COLUMNS) * FRAME, FRAME)
