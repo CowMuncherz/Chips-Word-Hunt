@@ -1,0 +1,469 @@
+extends RefCounted
+## All of Wordbraid's rules, with no drawing or input, so they can be tested headless.
+##
+## The board is 7 staggered columns, alternately 7 and 8 tiles tall. Row 0 is the top.
+## A tile touches the ones above and below it and two in each neighbouring column.
+
+const Tile := preload("res://scripts/tile.gd")
+const Lexicon := preload("res://scripts/lexicon.gd")
+const BonusWords := preload("res://scripts/bonus_words.gd")
+const Kind := Tile.Kind
+
+enum Mode { CLASSIC, ACTION }
+
+const COLUMNS := 7
+const MIN_WORD := 3
+const BOTTOM_FUSE := 10.0
+const ECHO_STEP := 0.25
+const ECHO_MAX_STREAK := 4
+
+## Letter: [frequency weight, dots]. Q always comes as "Qu".
+const LETTERS := {
+	"A": [9.0, 0], "E": [11.0, 0], "I": [8.0, 0], "O": [7.5, 0], "U": [3.5, 1],
+	"B": [2.2, 1], "C": [3.5, 1], "D": [4.0, 1], "G": [3.0, 1], "L": [5.5, 1], "M": [3.0, 1],
+	"N": [6.5, 1], "P": [3.0, 1], "R": [7.0, 1], "S": [6.0, 1], "T": [7.0, 1],
+	"F": [1.6, 2], "H": [2.5, 2], "K": [1.4, 2], "V": [1.2, 2], "W": [1.5, 2], "Y": [2.0, 2],
+	"J": [0.35, 3], "X": [0.35, 3], "Z": [0.4, 3], "Qu": [0.4, 3],
+}
+const VOWELS := ["A", "E", "I", "O", "U"]
+const DOT_POINTS := [10, 30, 50, 80]
+const LENGTH_FACTOR := { 3: 2.0, 4: 3.2, 5: 5.0, 6: 7.5, 7: 11.0, 8: 15.0 }
+
+var lexicon: Lexicon
+var rng := RandomNumberGenerator.new()
+var mode: Mode
+var columns: Array = []
+## The bookmarked tile. It is off the grid but can be slipped into any point of a word.
+var stowed: Tile
+
+var score := 0
+var level := 1
+var level_points := 0
+var words_played := 0
+var best_word := ""
+var best_word_points := 0
+var bonus_word := ""
+var bonus_count := 0
+var lost := false
+var last_word := ""
+var echo_streak := 0
+
+var _burn_timer := 0.0
+var _spawn_timer := 0.0
+
+
+func _init(p_lexicon: Lexicon, p_mode: Mode = Mode.CLASSIC, rng_seed: int = -1) -> void:
+	lexicon = p_lexicon
+	mode = p_mode
+	if rng_seed >= 0:
+		rng.seed = rng_seed
+	else:
+		rng.randomize()
+	for c in COLUMNS:
+		columns.append([])
+	_fill()
+	_ensure_playable()
+	_pick_bonus_word()
+	_burn_timer = burn_period()
+	_spawn_timer = spawn_period()
+
+
+# --- Geometry -----------------------------------------------------------------
+
+static func column_height(c: int) -> int:
+	return 8 if c % 2 == 1 else 7
+
+
+static func touching(a: Vector2i, b: Vector2i) -> bool:
+	if a.x == b.x:
+		return absi(a.y - b.y) == 1
+	if absi(a.x - b.x) != 1:
+		return false
+	# Short columns sit half a tile lower, so row r there touches tall rows r and r + 1.
+	var short := a if column_height(a.x) == 7 else b
+	var tall := b if short == a else a
+	return tall.y == short.y or tall.y == short.y + 1
+
+
+func tile_at(cell: Vector2i) -> Tile:
+	if cell.x < 0 or cell.x >= COLUMNS or cell.y < 0 or cell.y >= columns[cell.x].size():
+		return null
+	return columns[cell.x][cell.y]
+
+
+func locate(tile: Tile) -> Vector2i:
+	for c in COLUMNS:
+		var r: int = columns[c].find(tile)
+		if r >= 0:
+			return Vector2i(c, r)
+	return Vector2i(-1, -1)
+
+
+func is_at_bottom(tile: Tile) -> bool:
+	var cell := locate(tile)
+	return cell.x >= 0 and cell.y == column_height(cell.x) - 1
+
+
+func fires() -> Array:
+	var out := []
+	for column: Array in columns:
+		for tile: Tile in column:
+			if tile.kind == Kind.FIRE:
+				out.append(tile)
+	return out
+
+
+## Longest leading part of `path` that is still a legal chain.
+func trim_path(path: Array) -> Array:
+	var out := []
+	var last := Vector2i(-1, -1)
+	for tile: Tile in path:
+		if tile == stowed and tile not in out:
+			out.append(tile)  # the chain carries on from the grid tile before it
+			continue
+		var cell := locate(tile)
+		if cell.x < 0 or tile in out or (last.x >= 0 and not touching(last, cell)):
+			break
+		out.append(tile)
+		last = cell
+	return out
+
+
+# --- Words and scoring --------------------------------------------------------
+
+static func spell(path: Array) -> String:
+	var word := ""
+	for tile: Tile in path:
+		word += tile.letter.to_upper()
+	return word
+
+
+func is_playable(path: Array) -> bool:
+	var word := spell(path)
+	return word.length() >= MIN_WORD and trim_path(path).size() == path.size() and lexicon.is_word(word)
+
+
+static func dots(letter: String) -> int:
+	return LETTERS[letter][1]
+
+
+static func word_points(path: Array) -> int:
+	var letters := 0
+	var boost := 1.0
+	for tile: Tile in path:
+		letters += DOT_POINTS[dots(tile.letter)]
+		boost += Tile.BOOST[tile.kind]
+	var n := spell(path).length()
+	var factor: float = LENGTH_FACTOR[n] if n <= 8 else 15.0 + 5.0 * (n - 8)
+	return int(roundf(letters * factor * boost / 10.0)) * 10
+
+
+## A word echoes the previous one if it starts with the same letter or rhymes with it
+## by spelling (same last two letters; one alone would make every plural an echo).
+func echoes(word: String) -> bool:
+	return last_word != "" and word != last_word \
+			and (word[0] == last_word[0] or word.right(2) == last_word.right(2))
+
+
+func echo_factor(streak: int) -> float:
+	return 1.0 + ECHO_STEP * mini(streak, ECHO_MAX_STREAK)
+
+
+## What the word would pay right now, echo included.
+func play_points(path: Array) -> int:
+	var factor := echo_factor(echo_streak + 1) if echoes(spell(path)) else 1.0
+	return int(roundf(word_points(path) * factor / 10.0)) * 10
+
+
+static func reward_for_length(n: int) -> Kind:
+	if n >= 8: return Kind.DIAMOND
+	if n == 7: return Kind.SAPPHIRE
+	if n == 6: return Kind.GOLD
+	if n == 5: return Kind.GREEN
+	return Kind.NORMAL
+
+
+func level_goal() -> int:
+	return 1500 + 1000 * level
+
+
+func bonus_value() -> int:
+	return mini(500 * (bonus_count + 1), 5000)
+
+
+## Plays a word and runs the turn. Returns everything the view needs to animate it,
+## or an empty dictionary if the path is not a legal word.
+func play(path: Array) -> Dictionary:
+	if lost or not is_playable(path):
+		return {}
+	var word := spell(path)
+	var points := play_points(path)
+	echo_streak = echo_streak + 1 if echoes(word) else 0
+	last_word = word
+	var result := {
+		word = word, points = points, bonus = 0, cleared = _snapshot(path), burned = [],
+		reward = Kind.NORMAL, reward_tile = null, new_fires = [], level_up = false, refreshed = false,
+		echo = echo_factor(echo_streak),
+	}
+	if word == bonus_word:
+		result.bonus = bonus_value()
+		bonus_count += 1
+		_pick_bonus_word()
+	words_played += 1
+	if points > best_word_points:
+		best_word_points = points
+		best_word = word
+	result.level_up = _add_points(points + result.bonus)
+
+	# A fire already on the bottom row had to be used by this very word.
+	var old_fires := fires().filter(func(f: Tile) -> bool: return f not in path)
+	if mode == Mode.CLASSIC and old_fires.any(is_at_bottom):
+		lost = true
+
+	for tile: Tile in path:
+		if tile == stowed:
+			stowed = null
+		else:
+			columns[locate(tile).x].erase(tile)
+	var arrivals := _fill()
+	if lost:
+		return result
+
+	if mode == Mode.CLASSIC:
+		result.burned = _burn(old_fires, arrivals)
+	_give_reward(reward_for_length(word.length()), arrivals, result)
+	if mode == Mode.CLASSIC and rng.randf() < fire_chance(word.length()):
+		var plain := arrivals.filter(func(t: Tile) -> bool: return t.kind == Kind.NORMAL)
+		if not plain.is_empty():
+			var fire: Tile = plain[rng.randi() % plain.size()]
+			fire.kind = Kind.FIRE
+			result.new_fires.append(fire)
+	result.refreshed = _ensure_playable()
+	return result
+
+
+## Moves a grid tile, burning or not, to the bookmark. It costs no turn, but the slot
+## holds one tile and only empties when that tile is used in a word.
+func stow(tile: Tile) -> bool:
+	var cell := locate(tile)
+	if lost or stowed != null or cell.x < 0:
+		return false
+	columns[cell.x].erase(tile)
+	stowed = tile
+	tile.fuse = -1.0
+	_fill()
+	_ensure_playable()
+	return true
+
+
+## New letters everywhere, at the price of a rush of fire tiles along the top.
+func scramble() -> Array:
+	if lost:
+		return []
+	for column: Array in columns:
+		for tile: Tile in column:
+			tile.letter = ""
+	for column: Array in columns:
+		for tile: Tile in column:
+			tile.letter = _random_letter()
+	var lit := _light_top_tiles(mini(3 + level / 4, COLUMNS))
+	_ensure_playable()
+	return lit
+
+
+# --- Fire ---------------------------------------------------------------------
+
+## Classic: chance that a word brings a fire tile. Short words are the risky ones.
+func fire_chance(word_length: int) -> float:
+	var ramp := 0.025 * (level - 1)
+	if word_length <= 3: return minf(0.35 + ramp, 0.9)
+	if word_length == 4: return minf(0.15 + ramp, 0.7)
+	return minf(0.03 + ramp * 0.5, 0.4)
+
+
+func burn_period() -> float:
+	return maxf(6.0 - 0.3 * (level - 1), 2.5)
+
+
+func spawn_period() -> float:
+	return maxf(15.0 - 0.9 * (level - 1), 5.0)
+
+
+## Action mode clock. Returns {burned, new_fires}.
+func tick(delta: float) -> Dictionary:
+	var result := { burned = [], new_fires = [] }
+	if mode != Mode.ACTION or lost:
+		return result
+	for fire: Tile in fires():
+		if not is_at_bottom(fire):
+			continue
+		if fire.fuse < 0.0:
+			fire.fuse = BOTTOM_FUSE
+		fire.fuse -= delta
+		if fire.fuse <= 0.0:
+			fire.fuse = 0.0
+			lost = true
+			return result
+	_burn_timer -= delta
+	if _burn_timer <= 0.0:
+		_burn_timer += burn_period()
+		result.burned = _burn(fires(), [])
+	_spawn_timer -= delta
+	if _spawn_timer <= 0.0:
+		_spawn_timer += spawn_period()
+		result.new_fires = _light_top_tiles(1)
+	if not result.burned.is_empty():
+		_ensure_playable()
+	return result
+
+
+## Each fire scorches the tile beneath it, dropping a row once that tile gives way.
+func _burn(burning: Array, arrivals: Array) -> Array:
+	var burned := []
+	for i in range(burning.size() - 1, -1, -1):  # lowest first within a column
+		var cell := locate(burning[i])
+		var below := tile_at(cell + Vector2i.DOWN)
+		if below == null or below.kind == Kind.FIRE:
+			continue
+		below.resist -= 1
+		if below.resist <= 0:
+			burned.append_array(_snapshot([below]))
+			columns[cell.x].erase(below)
+			arrivals.append_array(_fill())
+	return burned
+
+
+func _light_top_tiles(count: int) -> Array:
+	var plain := []
+	for column: Array in columns:
+		if column[0].kind == Kind.NORMAL:
+			plain.append(column[0])
+	var lit := []
+	while lit.size() < count and not plain.is_empty():
+		var tile: Tile = plain.pop_at(rng.randi() % plain.size())
+		tile.kind = Kind.FIRE
+		lit.append(tile)
+	return lit
+
+
+# --- Internals ----------------------------------------------------------------
+
+func _snapshot(tiles: Array) -> Array:
+	return tiles.map(func(t: Tile) -> Dictionary: return { tile = t, cell = locate(t) })
+
+
+func _add_points(points: int) -> bool:
+	score += points
+	level_points += points
+	var before := level
+	while level_points >= level_goal():
+		level_points -= level_goal()
+		level += 1
+	return level > before
+
+
+## Green rewards drop in from the top; better ones transform a tile already in play.
+func _give_reward(kind: Kind, arrivals: Array, result: Dictionary) -> void:
+	if kind == Kind.NORMAL:
+		return
+	var pool := []
+	for column: Array in columns:
+		for tile: Tile in column:
+			if tile.kind == Kind.NORMAL and (tile in arrivals) == (kind == Kind.GREEN):
+				pool.append(tile)
+	if pool.is_empty():
+		return
+	var tile: Tile = pool[rng.randi() % pool.size()]
+	tile.kind = kind
+	result.reward = kind
+	result.reward_tile = tile
+
+
+func _fill() -> Array:
+	var added := []
+	for c in COLUMNS:
+		while columns[c].size() < column_height(c):
+			var tile := Tile.new(_random_letter())
+			columns[c].push_front(tile)
+			added.append(tile)
+	return added
+
+
+## Weighted draw that steers toward ~40% vowels and away from repeats.
+func _random_letter() -> String:
+	var counts := {}
+	var total := 0
+	var vowels := 0
+	for column: Array in columns:
+		for tile: Tile in column:
+			if tile.letter == "":
+				continue
+			counts[tile.letter] = counts.get(tile.letter, 0) + 1
+			total += 1
+			if tile.letter in VOWELS:
+				vowels += 1
+	var vowel_bias := 1.0
+	if total > 6:
+		var ratio := float(vowels) / total
+		vowel_bias = 2.0 if ratio < 0.36 else (0.5 if ratio > 0.46 else 1.0)
+	var weights := {}
+	var sum := 0.0
+	for letter: String in LETTERS:
+		var w: float = LETTERS[letter][0] / (1.0 + 0.3 * counts.get(letter, 0))
+		if letter in VOWELS:
+			w *= vowel_bias
+		weights[letter] = w
+		sum += w
+	var pick := rng.randf() * sum
+	for letter: String in weights:
+		pick -= weights[letter]
+		if pick <= 0.0:
+			return letter
+	return "E"
+
+
+func _pick_bonus_word() -> void:
+	var n := clampi(4 + bonus_count / 3, 4, 6)
+	var pool: Array = BonusWords.BY_LENGTH[n]
+	var previous := bonus_word
+	while bonus_word == previous:
+		bonus_word = pool[rng.randi() % pool.size()].to_upper()
+
+
+## Never leave the player stuck: redraw plain letters until some word exists.
+func _ensure_playable() -> bool:
+	var refreshed := false
+	while find_word().is_empty():
+		refreshed = true
+		for column: Array in columns:
+			for tile: Tile in column:
+				tile.letter = _random_letter()
+	return refreshed
+
+
+## A path spelling some word of at least `min_length` letters, or [] if none exists.
+func find_word(min_length: int = MIN_WORD) -> Array:
+	for c in COLUMNS:
+		for r in column_height(c):
+			var found := _search([columns[c][r]], Vector2i(c, r), min_length)
+			if not found.is_empty():
+				return found
+	return []
+
+
+func _search(path: Array, cell: Vector2i, min_length: int) -> Array:
+	var word := spell(path)
+	if not lexicon.has_prefix(word):
+		return []
+	if word.length() >= min_length and lexicon.is_word(word):
+		return path
+	for dc in range(-1, 2):
+		for dr in range(-1, 2):
+			var next := cell + Vector2i(dc, dr)
+			var tile := tile_at(next)
+			if tile == null or tile in path or not touching(cell, next):
+				continue
+			var found := _search(path + [tile], next, min_length)
+			if not found.is_empty():
+				return found
+	return []

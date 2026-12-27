@@ -1,0 +1,340 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/game.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/decor.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/board_view.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/skein.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/spool_shelf.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/bookmark.gd" id="7"]
+[ext_resource type="FontFile" path="res://fonts/LilitaOne-Regular.ttf" id="8"]
+[ext_resource type="Theme" path="res://scenes/theme.tres" id="6"]
+
+[sub_resource type="StyleBoxFlat" id="plate"]
+bg_color = Color(0.93, 0.83, 0.6, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.17, 0.08, 0.03, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="slot"]
+bg_color = Color(0.13, 0.07, 0.04, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.54, 0.35, 0.19, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="Main" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("6")
+script = ExtResource("1")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.11, 0.06, 0.03, 1)
+
+[node name="Stage" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -500.0
+offset_top = -400.0
+offset_right = 500.0
+offset_bottom = 400.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Decor" type="Control" parent="Stage"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 1000.0
+offset_bottom = 800.0
+mouse_filter = 2
+script = ExtResource("2")
+
+[node name="BoardView" type="Control" parent="Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 320.0
+offset_top = 16.0
+offset_right = 992.0
+offset_bottom = 784.0
+script = ExtResource("3")
+
+[node name="Score" type="Label" parent="Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 16.0
+offset_top = 142.0
+offset_right = 276.0
+offset_bottom = 194.0
+theme_override_colors/font_color = Color(0.2, 0.1, 0.04, 1)
+theme_override_constants/outline_size = 0
+theme_override_font_sizes/font_size = 36
+theme_override_styles/normal = SubResource("plate")
+text = "0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Word" type="Label" parent="Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 16.0
+offset_top = 200.0
+offset_right = 276.0
+offset_bottom = 240.0
+theme_override_font_sizes/font_size = 26
+theme_override_styles/normal = SubResource("slot")
+clip_text = true
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Submit" type="Button" parent="Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 16.0
+offset_top = 248.0
+offset_right = 276.0
+offset_bottom = 302.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 30
+disabled = true
+text = "SUBMIT"
+
+[node name="Level" type="Label" parent="Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 16.0
+offset_top = 308.0
+offset_right = 276.0
+offset_bottom = 336.0
+theme_override_font_sizes/font_size = 22
+text = "LEVEL 1"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SpoolShelf" type="Control" parent="Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 16.0
+offset_top = 338.0
+offset_right = 276.0
+offset_bottom = 396.0
+script = ExtResource("5")
+
+[node name="BonusTitle" type="Label" parent="Stage"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 402.0
+offset_right = 276.0
+offset_bottom = 426.0
+theme_override_font_sizes/font_size = 18
+text = "BONUS WORD"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Bonus" type="Label" parent="Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 16.0
+offset_top = 428.0
+offset_right = 276.0
+offset_bottom = 468.0
+theme_override_colors/font_color = Color(0.55, 0.94, 1, 1)
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("slot")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Skein" type="Control" parent="Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 16.0
+offset_top = 478.0
+offset_right = 164.0
+offset_bottom = 736.0
+tooltip_text = "New letters, but plenty of fire!"
+mouse_default_cursor_shape = 2
+script = ExtResource("4")
+
+[node name="ScrambleLabel" type="Label" parent="Stage"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 698.0
+offset_right = 164.0
+offset_bottom = 732.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 22
+text = "SCRAMBLE"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BookmarkLabel" type="Label" parent="Stage"]
+mouse_filter = 2
+layout_mode = 0
+offset_left = 168.0
+offset_top = 474.0
+offset_right = 280.0
+offset_bottom = 498.0
+theme_override_font_sizes/font_size = 17
+text = "BOOKMARK"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Bookmark" type="Control" parent="Stage"]
+unique_name_in_owner = true
+tooltip_text = "Drag a tile here to save it for a later word"
+layout_mode = 0
+offset_left = 170.0
+offset_top = 500.0
+offset_right = 278.0
+offset_bottom = 608.0
+mouse_default_cursor_shape = 2
+script = ExtResource("7")
+
+[node name="Echo" type="Label" parent="Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 170.0
+offset_top = 618.0
+offset_right = 278.0
+offset_bottom = 736.0
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.9, 0.72, 1, 1)
+theme_override_styles/normal = SubResource("slot")
+text = "ECHO"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="NewGame" type="Button" parent="Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 16.0
+offset_top = 744.0
+offset_right = 216.0
+offset_bottom = 790.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 22
+text = "NEW GAME"
+
+[node name="Help" type="Button" parent="Stage"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 224.0
+offset_top = 744.0
+offset_right = 276.0
+offset_bottom = 790.0
+focus_mode = 0
+text = "?"
+
+[node name="Overlay" type="ColorRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.02, 0.01, 0.72)
+
+[node name="Center" type="CenterContainer" parent="Overlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="Overlay/Center"]
+custom_minimum_size = Vector2(780, 0)
+layout_mode = 2
+
+[node name="Rows" type="VBoxContainer" parent="Overlay/Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="CardTitle" type="Label" parent="Overlay/Center/Card/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.24, 1)
+theme_override_constants/outline_size = 12
+theme_override_font_sizes/font_size = 48
+horizontal_alignment = 1
+
+[node name="CardBody" type="RichTextLabel" parent="Overlay/Center/Card/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+fit_content = true
+scroll_active = false
+
+[node name="EntryRow" type="HBoxContainer" parent="Overlay/Center/Card/Rows"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 28
+alignment = 1
+
+[node name="Initials" type="LineEdit" parent="Overlay/Center/Card/Rows/EntryRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 64)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.2, 0.1, 0.04, 1)
+theme_override_colors/font_placeholder_color = Color(0.2, 0.1, 0.04, 0.35)
+theme_override_colors/caret_color = Color(0.2, 0.1, 0.04, 1)
+theme_override_colors/selection_color = Color(1, 0.72, 0.2, 1)
+theme_override_colors/font_selected_color = Color(0.2, 0.1, 0.04, 1)
+theme_override_fonts/font = ExtResource("8")
+theme_override_font_sizes/font_size = 40
+theme_override_styles/normal = SubResource("plate")
+theme_override_styles/focus = SubResource("plate")
+placeholder_text = "ABC"
+alignment = 1
+context_menu_enabled = false
+
+[node name="EntryScore" type="Label" parent="Overlay/Center/Card/Rows/EntryRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 44
+text = "0"
+
+[node name="EntryDate" type="Label" parent="Overlay/Center/Card/Rows/EntryRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Jan 1, 2026"
+
+[node name="CardButtons" type="HBoxContainer" parent="Overlay/Center/Card/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="MinorButtons" type="HBoxContainer" parent="Overlay/Center/Card/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
