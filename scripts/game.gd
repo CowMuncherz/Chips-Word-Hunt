@@ -550,7 +550,8 @@ func show_help() -> void:
 	_open_overlay("How to Play", HELP_TOUCH if _touch else HELP, [["Got it", _back]])
 
 
-## `world` shows everyone's scores instead of the ones set on this device.
+## `world` shows everyone's scores, both modes together, instead of the ones set on this device.
+## `mode` is then only what "My scores" goes back to.
 func show_scores(mode: Mode, highlight: int = -1, world: bool = false) -> void:
 	if world:
 		cloud.sync()
@@ -559,32 +560,37 @@ func show_scores(mode: Mode, highlight: int = -1, world: bool = false) -> void:
 
 func _draw_scores(mode: Mode, highlight: int, world: bool) -> void:
 	var mode_name: String = MODE_NAME[mode]
-	var list := scores.world(mode_name) if world else scores.entries(mode_name)
+	var list := scores.world_all() if world else scores.entries(mode_name)
 	var body := "[center]"
 	if not list.is_empty():
-		body += "[table=4]"
+		body += "[table=%d]" % (5 if world else 4)
 		for i in list.size():
 			var cells := ["%d." % (i + 1), "[b]%s[/b]" % list[i].initials, HighScores.pretty_score(list[i].score), HighScores.pretty_date(list[i].date)]
+			if world:
+				cells.insert(2, list[i].mode)
 			for text: String in cells:
 				if scores.is_mine(list[i].id) if world else i == highlight:
 					text = "[color=#ffd23c]%s[/color]" % text
-				body += "[cell padding=18,3,18,3]%s[/cell]" % text
+				body += "[cell padding=%d,3,%d,3]%s[/cell]" % ([8, 8, text] if world else [18, 18, text])
 		body += "[/table]"
 	elif not world or scores.has_world():
-		body += "No %s scores yet. Go set one!" % mode_name
+		body += "No scores yet. Go set one!" if world else "No %s scores yet. Go set one!" % mode_name
 	var note := _cloud_note(highlight >= 0, world)
 	if note != "":
 		body += ("\n\n" if body != "[center]" else "") + note
 	body += "[/center]"
 	var other := Mode.ACTION if mode == Mode.CLASSIC else Mode.CLASSIC
-	var buttons := [["%s scores" % MODE_NAME[other], show_scores.bind(other, -1, world)], ["Menu", show_menu]]
+	var buttons := [["Menu", show_menu]]
+	if not world:
+		buttons.push_front(["%s scores" % MODE_NAME[other], show_scores.bind(other)])
 	if highlight >= 0:
 		buttons.push_front(["Play again", start.bind(mode)])
 	var minor := []
 	if cloud.is_on():
 		minor.append(["My scores" if world else "World scores", show_scores.bind(mode, highlight, not world)])
 	_back = show_menu
-	_open_overlay("%s %s Scores" % ["World" if world else "My", mode_name] if cloud.is_on() else "%s High Scores" % mode_name, body, buttons, minor)
+	var title := "World High Scores" if world else ("My %s Scores" if cloud.is_on() else "%s High Scores") % mode_name
+	_open_overlay(title, body, buttons, minor)
 	_redraw_scores = _draw_scores.bind(mode, highlight, world)
 
 

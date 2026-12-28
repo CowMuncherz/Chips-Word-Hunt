@@ -80,6 +80,17 @@ func world(mode_name: String) -> Array:
 	return _file.get_value("world", mode_name, [])
 
 
+## Both modes' world tables as one list, best first, each entry with its `mode`.
+func world_all() -> Array:
+	var list := []
+	for mode_name: String in _file.get_section_keys("world") if has_world() else PackedStringArray():
+		for entry: Dictionary in world(mode_name):
+			list.append(entry.merged({ mode = mode_name }))
+	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a.score > b.score if a.score != b.score else a.date < b.date)  # earlier score wins a tie
+	return list
+
+
 func has_world() -> bool:
 	return _file.has_section("world")
 

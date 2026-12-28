@@ -280,6 +280,9 @@ func test_world_scores() -> void:
 	var again := HighScores.new(path)
 	check(again.unsent().size() == 1 and again.unsent()[0].initials == "NEW", "only confirmed scores stop waiting")
 	check(again.world("Classic") == [{ initials = "ZED", score = 5000, date = "2026-12-20", id = "z" }] and again.world("Action") == [], "only sound world scores are kept")
+	hs.mark_sent([], { Classic = [good, good.merged({ score = 10.0 }, true)], Action = [good.merged({ score = 700.0 }, true), good.merged({ date = "2026-12-19" }, true)] })
+	check(hs.world_all().map(func(e: Dictionary) -> Array: return [e.mode, e.score]) == [["Action", 5000], ["Classic", 5000], ["Action", 700], ["Classic", 10]],
+			"world scores of both modes make one list, each with its mode")
 	for i in 10:
 		again.add("Action", "TOP", 100 + i, "2026-12-27")
 	check(again.unsent().size() == 10, "a score that leaves the top ten isn't sent")
