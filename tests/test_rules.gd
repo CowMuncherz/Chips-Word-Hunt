@@ -287,6 +287,10 @@ func test_world_scores() -> void:
 	hs.mark_sent([], { Classic = [good, good.merged({ score = 10.0 }, true)], Action = [good.merged({ score = 700.0 }, true), good.merged({ date = "2026-12-19" }, true)] })
 	check(hs.world_all().map(func(e: Dictionary) -> Array: return [e.mode, e.score]) == [["Action", 5000], ["Classic", 5000], ["Action", 700], ["Classic", 10]],
 			"world scores of both modes make one list, each with its mode")
+	var many := func(first: int) -> Array: return range(25).map(func(i: int) -> Dictionary: return good.merged({ score = float(first - 10 * i) }, true))
+	hs.mark_sent([], { Classic = many.call(1000), Action = many.call(905) })
+	var top := hs.world_all()
+	check(top.size() == 20 and top[0].score == 1000 and top[-1].score == 860, "the world list is the best 20 of both modes")
 	for i in 10:
 		again.add("Action", "TOP", 100 + i, "2026-12-27")
 	check(again.unsent().size() == 10, "a score that leaves the top ten isn't sent")

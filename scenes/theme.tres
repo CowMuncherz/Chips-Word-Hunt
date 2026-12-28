@@ -194,6 +194,33 @@ corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
+[sub_resource type="StyleBoxFlat" id="scroll_track"]
+content_margin_left = 7.0
+content_margin_right = 7.0
+bg_color = Color(0.13, 0.07, 0.03, 1)
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
+
+[sub_resource type="StyleBoxFlat" id="scroll_grip"]
+content_margin_left = 7.0
+content_margin_right = 7.0
+bg_color = Color(0.66, 0.4, 0.16, 1)
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
+
+[sub_resource type="StyleBoxFlat" id="scroll_grip_lit"]
+content_margin_left = 7.0
+content_margin_right = 7.0
+bg_color = Color(0.8, 0.51, 0.2, 1)
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
+
 [resource]
 Button/colors/font_color = Color(1, 0.88, 0.55, 1)
 Button/colors/font_disabled_color = Color(1, 0.88, 0.55, 0.35)
@@ -241,3 +268,7 @@ MinorButton/font_sizes/font_size = 18
 MinorButton/styles/hover = SubResource("minor_h")
 MinorButton/styles/normal = SubResource("minor_n")
 MinorButton/styles/pressed = SubResource("minor_p")
+VScrollBar/styles/grabber = SubResource("scroll_grip")
+VScrollBar/styles/grabber_highlight = SubResource("scroll_grip_lit")
+VScrollBar/styles/grabber_pressed = SubResource("scroll_grip_lit")
+VScrollBar/styles/scroll = SubResource("scroll_track")

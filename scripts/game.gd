@@ -21,6 +21,8 @@ const FullScreenButton := preload("res://scripts/full_screen_button.gd")
 const Mode := Board.Mode
 
 const AUTOSAVE_EVERY := 5.0  ## Action moves on between words too, so it also saves on the clock.
+## Keys that scroll a long card, and by how much of its height.
+const SCROLL_KEYS := { KEY_UP: -0.1, KEY_DOWN: 0.1, KEY_PAGEUP: -0.9, KEY_PAGEDOWN: 0.9, KEY_HOME: -100.0, KEY_END: 100.0 }
 const MODE_NAME := { Mode.CLASSIC: "Classic", Mode.ACTION: "Action" }
 
 const HELP := """[b][color=#ffd23c]Making words[/color][/b]  Drag across [b]touching tiles[/b] to spell a word of 3 or more letters, and let go to play it. Or click them one by one, then SUBMIT. Click the last letter again to take it off. More dots on a tile means more points. [b]Names[/b] of people and places don't count, unless they are everyday words too, like ROSE.
@@ -320,6 +322,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if event.keycode == KEY_ESCAPE and _back.is_valid():
 			_back.call()
 			get_viewport().set_input_as_handled()
+		elif event.keycode in SCROLL_KEYS:
+			card_scroll.scroll_vertical += int(SCROLL_KEYS[event.keycode] * card_scroll.size.y)
+			get_viewport().set_input_as_handled()
 		return
 	match event.keycode:
 		KEY_ENTER, KEY_KP_ENTER:
@@ -415,8 +420,12 @@ func _stretch_bones(row: Array, units: Vector2) -> Array:
 ## Sizes the card's text to the screen, scrolling it if it is still too long.
 func _fit_card() -> void:
 	card.custom_minimum_size.x = _layout.card_width
-	for font: String in ["normal_font_size", "bold_font_size"]:
-		card_body.add_theme_font_size_override(font, _layout.body_font)
+	if card_body.get_theme_font_size("normal_font_size") != _layout.body_font:
+		for font: String in ["normal_font_size", "bold_font_size"]:
+			card_body.add_theme_font_size_override(font, _layout.body_font)
+		var text := card_body.text  # a table keeps its old column widths unless it is set afresh
+		card_body.text = ""
+		card_body.text = text
 	for button: Button in card_buttons.get_children():
 		if button.theme_type_variation == &"":
 			_size_button(button, _layout.button, _layout.button_font)
@@ -611,7 +620,10 @@ func _cloud_note(just_scored: bool, world: bool) -> String:
 
 func _on_cloud_updated() -> void:
 	if overlay.visible and _redraw_scores.is_valid():
+		var place := card_scroll.scroll_vertical
 		_redraw_scores.call()
+		await get_tree().process_frame  # the new list needs its size before it can be scrolled
+		card_scroll.scroll_vertical = place
 
 
 func _finish() -> void:

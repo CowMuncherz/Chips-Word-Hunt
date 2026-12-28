@@ -3,6 +3,7 @@ extends RefCounted
 ## Also remembers which scores the world table has, and how that table last looked.
 
 const MAX_ENTRIES := 10
+const MAX_WORLD := 20  ## The world list is the best of both modes together. cloud/Code.gs sends this many of each.
 const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 ## Offered next time, so initials only need typing once.
@@ -75,12 +76,12 @@ func mark_sent(ids: Array, world_tables: Dictionary) -> void:
 	_save()
 
 
-## The world's top ten when last seen, in the same form as `entries`.
+## One mode's best world scores when last seen, in the same form as `entries`.
 func world(mode_name: String) -> Array:
 	return _file.get_value("world", mode_name, [])
 
 
-## Both modes' world tables as one list, best first, each entry with its `mode`.
+## The world's top 20 over both modes, best first, each entry with its `mode`.
 func world_all() -> Array:
 	var list := []
 	for mode_name: String in _file.get_section_keys("world") if has_world() else PackedStringArray():
@@ -88,7 +89,7 @@ func world_all() -> Array:
 			list.append(entry.merged({ mode = mode_name }))
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a.score > b.score if a.score != b.score else a.date < b.date)  # earlier score wins a tie
-	return list
+	return list.slice(0, MAX_WORLD)
 
 
 func has_world() -> bool:
@@ -140,7 +141,7 @@ static func _clean_table(raw: Variant) -> Array:
 		var score: Variant = entry.get("score")
 		if initials != "" and _is_date(date) and (score is float or score is int):
 			list.append({ initials = initials, score = int(score), date = date, id = str(entry.get("id", "")) })
-	return list.slice(0, MAX_ENTRIES)
+	return list.slice(0, MAX_WORLD)
 
 
 static func _is_date(text: String) -> bool:

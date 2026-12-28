@@ -20,7 +20,7 @@
 
 const MODES = ['Classic', 'Action'];
 const HEADINGS = ['Mode', 'Initials', 'Score', 'Date', 'Id'];
-const SHOWN = 10; // per mode, in the game
+const SHOWN = 20; // per mode, so the game can pick the best 20 of both together
 const KEPT = 100; // per mode, in the sheet, so there are spares if you delete some
 const MAX_SENT = 50; // in one request
 const MAX_SCORE = 10000000;
