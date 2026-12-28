@@ -15,6 +15,7 @@ enum Mode { CLASSIC, ACTION }
 const COLUMNS := 7
 const MIN_WORD := 3
 const BOTTOM_FUSE := 10.0
+const FIRST_FIRE_AFTER := 30.0  ## Action: seconds before a new game's first fire; later ones follow spawn_period().
 const ECHO_STEP := 0.25
 const ECHO_MAX_STREAK := 4
 const WEAVE_TURNS := 3
@@ -81,7 +82,7 @@ func _init(p_lexicon: Lexicon, p_mode: Mode = Mode.CLASSIC, rng_seed: int = -1) 
 	_pick_bonus_word()
 	bounty = Bounties.deal(self)
 	_burn_timer = burn_period()
-	_spawn_timer = spawn_period()
+	_spawn_timer = FIRST_FIRE_AFTER
 
 
 # --- Saving --------------------------------------------------------------------

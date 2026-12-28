@@ -191,8 +191,12 @@ func test_action_fire() -> void:
 	b.tick(5.1)
 	check(b.lost, "then it is over")
 	b = Board.new(lex, Board.Mode.ACTION, 8)
-	b.tick(b.spawn_period() + 0.01)
-	check(b.fires().size() == 1, "fires appear on the clock")
+	b.tick(29.9)
+	check(b.fires().is_empty(), "no fire in the first 30 seconds")
+	b.tick(0.2)
+	check(b.fires().size() == 1, "first fire at 30 seconds")
+	b.tick(b.spawn_period())
+	check(b.fires().size() == 2, "then fires follow the usual clock")
 
 
 func test_scramble() -> void:
