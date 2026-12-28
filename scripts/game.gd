@@ -49,7 +49,7 @@ const HELP := """[b][color=#ffd23c]Making words[/color][/b]  Drag across [b]touc
 
 [b][color=#ffd23c]Saving[/color][/b]  Your game saves itself after every move. If you close it, choose Continue next time. You can also keep one game of your own with Save game in the MENU, and go back to it with Load game.
 
-[b][color=#ffd23c]Keys[/color][/b]  Enter submit   Space use bookmark   D dig   Backspace undo   Esc clear"""
+[b][color=#ffd23c]Keys[/color][/b]  Enter submit   Space use bookmark   D dig   P pause   Backspace undo   Esc clear"""
 
 static var HELP_TOUCH := HELP.replace("Click", "Tap").replace("click", "tap").get_slice("\n\n[b][color=#ffd23c]Keys", 0)
 
@@ -92,6 +92,7 @@ var screen_wake := ScreenWake.new()
 var saved := SavedGame.new("user://saved_game.cfg")
 var autosaved := SavedGame.new("user://autosave.cfg")
 var playing := false
+var _paused := false  ## The Paused card is open.
 var _shown_score := 0.0
 var _ending := false
 var _moved := false  ## Until the first move, the automatic save still holds the last game.
@@ -127,6 +128,7 @@ func _ready() -> void:
 	add_child(screen_wake)
 	%NewGame.pressed.connect(_on_panel_button.bind(show_menu))
 	%Help.pressed.connect(_on_panel_button.bind(show_help))
+	%Pause.pressed.connect(toggle_pause)
 	board = Board.new(lexicon)
 	view.show_board(board)
 	_refresh_panel()
@@ -317,6 +319,11 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.is_pressed():
+		return
+	if event.keycode == KEY_P and not event.is_command_or_control_pressed():
+		if not event.is_echo():  # holding the key down must not flicker
+			toggle_pause()
+		get_viewport().set_input_as_handled()
 		return
 	if overlay.visible:
 		if event.keycode == KEY_ESCAPE and _back.is_valid():
@@ -554,6 +561,19 @@ func show_menu() -> void:
 	_open_overlay("Menu" if playing else "New Game", "[center]Link touching letters into words, and don't let the fire reach the bottom.\n\n[b]Classic[/b]: no clock. Fire burns down after each word.\n[b]Action[/b]: fire burns down in real time.\n%s[/center]" % best, modes, minor, saves)
 
 
+## The clock stops while any card is open, so pausing only takes a card of its own.
+func toggle_pause() -> void:
+	if _paused:
+		_close_overlay()
+	elif playing and not overlay.visible:
+		_autosave()
+		bookmark.drop_hint = false  # P can be pressed in the middle of a drag
+		_back = _close_overlay
+		_open_overlay("Paused", "[center]%s[/center]" % ("Take your time." if _touch else "Press [b]P[/b] to carry on."),
+				[["Resume", _close_overlay]], [["Menu", show_menu]])
+		_paused = true
+
+
 func show_help() -> void:
 	_back = _close_overlay if playing else show_menu
 	_open_overlay("How to Play", HELP_TOUCH if _touch else HELP, [["Got it", _back]])
@@ -692,6 +712,7 @@ func _update_save_button() -> void:
 ## `minor` ones go in a quieter row underneath, below any for saving and loading.
 func _open_overlay(title: String, body: String, buttons: Array, minor: Array = [], saves: Array = []) -> void:
 	_redraw_scores = Callable()
+	_paused = false
 	entry_row.hide()
 	card_title.text = title
 	card_body.text = body
@@ -720,4 +741,5 @@ func _fill_buttons(row: HBoxContainer, specs: Array, style: StringName) -> void:
 
 func _close_overlay() -> void:
 	overlay.hide()
+	_paused = false
 	view.enabled = playing

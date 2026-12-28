@@ -240,8 +240,9 @@ func test_layouts() -> void:
 			check(Rect2(Vector2.ZERO, page.size).encloses(rect), "%s: %s on the page" % [device, names[i]])
 			for k in range(i + 1, names.size()):
 				check(not rect.intersects(page.items[names[k]]), "%s: %s clear of %s" % [device, names[i], names[k]])
-		check(names.size() == 18, "every control placed")
-		check(not page.items.NewGame.merge(page.items.FullScreen).intersects(page.items.Help), device + ": room for a wide menu button")
+		check(names.size() == 19, "every control placed")
+		var wide_menu: Rect2 = page.items.NewGame.merge(page.items.FullScreen)
+		check(not wide_menu.intersects(page.items.Help) and not wide_menu.intersects(page.items.Pause), device + ": room for a wide menu button")
 
 
 func test_high_scores() -> void:

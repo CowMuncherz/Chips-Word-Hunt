@@ -27,7 +27,7 @@ Chip's Word Hunt is a word puzzle game in the spirit of Bookworm, watched over b
 - **Play fetch.** Chip always wants one small thing, shown next to the tennis ball: a word ending in -ING, a six-letter word, two chameleon tiles. Do it for two bones and Chip asks for something new. If the bones don't fit, each one pays 200 points. Anything you haven't managed in ten words is swapped for another.
 - **Stuck?** Tap Chip to change the whole board, at the price of more fire.
 
-**Classic** has no clock: fire moves after each word. In **Action** it burns in real time. Each mode keeps its own top ten, saved on your device.
+**Classic** has no clock: fire moves after each word. In **Action** it burns in real time. Press the pause button, or **P** on a keyboard, to take a break. Each mode keeps its own top ten, saved on your device.
 
 The game saves itself after every move, so if you close it, choose **Continue** next time. You can also keep one game of your own: open the **Menu** and choose **Save game**, then **Load game** to go back to it. Saves stay on the device and browser you used.
 
