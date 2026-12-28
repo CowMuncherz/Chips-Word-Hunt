@@ -31,7 +31,7 @@ static func pick(screen: Vector2) -> Shape:
 
 
 ## Returns {size, items: {node name: Rect2}, fonts: {node name: size}, logo: Rect2,
-## bones: [[from, to]]} plus the
+## bones: [[from, to]], bubble: Rect2, bubble_tip: where its tail meets Chip} plus the
 ## sizes used on cards, where phones need thumb-sized buttons. `height` only matters in portrait, where
 ## tall phones have room to spare.
 static func build(shape: Shape, height: float = 0.0) -> Dictionary:
@@ -60,6 +60,7 @@ static func _landscape() -> Dictionary:
 		},
 		fonts = { Score = 36, Word = 26, Submit = 30, Bonus = 24, Echo = 19, NewGame = 22 },
 		logo = Rect2(16, 8, 260, 128),
+		bubble = Rect2(20, 344, 252, 74), bubble_tip = Vector2(96, 444),
 		bones = [[Vector2(303, -1), Vector2(303, 1)]],
 		card_width = 920.0, body_font = 19,
 		button = Vector2(150, 54), button_font = 24, minor = Vector2(120, 38), minor_font = 18,
@@ -84,6 +85,7 @@ static func _wide() -> Dictionary:
 		},
 		fonts = { Score = 44, Word = 34, Submit = 46, Bonus = 30, Echo = 24, NewGame = 26 },
 		logo = Rect2(16, 10, 296, 128),
+		bubble = Rect2(24, 426, 318, 88), bubble_tip = Vector2(424, 530),
 		bones = [[Vector2(652, -1), Vector2(652, 1)]],
 		card_width = 1000.0, body_font = 24,
 		button = Vector2(200, 76), button_font = 28, minor = Vector2(170, 64), minor_font = 24,
@@ -117,6 +119,7 @@ static func _portrait(height: float) -> Dictionary:
 		},
 		fonts = { Score = 36, Word = 34, Submit = 36, Bonus = 24, Echo = 23, NewGame = 22 },
 		logo = Rect2(20, top + 8, 256, 140),
+		bubble = Rect2(164, foot - 4.0, 280, 80), bubble_tip = Vector2(486.0 + (footer - 152.0) * 0.3, foot + 56.0),
 		bones = [[Vector2(-1, board - 14), Vector2(1, board - 14)], [Vector2(-1, board + 782), Vector2(1, board + 782)]],
 		card_width = 680.0, body_font = 26,
 		button = Vector2(180, 76), button_font = 26, minor = Vector2(150, 64), minor_font = 24,

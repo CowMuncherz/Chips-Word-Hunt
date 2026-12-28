@@ -9,6 +9,7 @@ const HighScores := preload("res://scripts/high_scores.gd")
 const SavedGame := preload("res://scripts/saved_game.gd")
 const BonusWords := preload("res://scripts/bonus_words.gd")
 const Bounties := preload("res://scripts/bounties.gd")
+const SpeechBubble := preload("res://scripts/speech_bubble.gd")
 const Kind := Tile.Kind
 
 var failures := 0
@@ -35,6 +36,7 @@ func _initialize() -> void:
 	test_scramble()
 	test_bonus()
 	test_layouts()
+	test_dinner_time()
 	test_high_scores()
 	test_world_scores()
 	test_echo()
@@ -241,8 +243,19 @@ func test_layouts() -> void:
 			for k in range(i + 1, names.size()):
 				check(not rect.intersects(page.items[names[k]]), "%s: %s clear of %s" % [device, names[i], names[k]])
 		check(names.size() == 19, "every control placed")
+		check(Rect2(Vector2.ZERO, page.size).encloses(page.bubble), device + ": speech bubble on the page")
+		for control: String in ["Submit", "Clear", "Bookmark", "Treats", "NewGame", "Pause", "Help", "BoardView", "Mascot"]:
+			check(not page.bubble.intersects(page.items[control]), "%s: speech bubble clear of %s" % [device, control])
+		check(page.items.Mascot.has_point(page.bubble_tip), device + ": speech bubble points at Chip")
 		var wide_menu: Rect2 = page.items.NewGame.merge(page.items.FullScreen)
 		check(not wide_menu.intersects(page.items.Help) and not wide_menu.intersects(page.items.Pause), device + ": room for a wide menu button")
+
+
+func test_dinner_time() -> void:
+	for time: Array in [[16, 0], [16, 20], [16, 44]]:
+		check(SpeechBubble.is_dinner_time(time[0], time[1]), "dinner at %d:%02d" % time)
+	for time: Array in [[15, 59], [16, 45], [17, 10], [4, 20], [0, 0]]:
+		check(not SpeechBubble.is_dinner_time(time[0], time[1]), "no dinner at %d:%02d" % time)
 
 
 func test_high_scores() -> void:

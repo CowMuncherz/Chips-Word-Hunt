@@ -9,6 +9,7 @@ const Bookmark := preload("res://scripts/bookmark.gd")
 const Treats := preload("res://scripts/treats.gd")
 const Bounties := preload("res://scripts/bounties.gd")
 const BountyCard := preload("res://scripts/bounty_card.gd")
+const SpeechBubble := preload("res://scripts/speech_bubble.gd")
 const Tile := preload("res://scripts/tile.gd")
 const Layout := preload("res://scripts/layout.gd")
 const Decor := preload("res://scripts/decor.gd")
@@ -64,6 +65,7 @@ static var HELP_TOUCH := HELP.replace("Click", "Tap").replace("click", "tap").ge
 @onready var bookmark: Bookmark = %Bookmark
 @onready var treats: Treats = %Treats
 @onready var bounty_card: BountyCard = %Bounty
+@onready var speech_bubble: SpeechBubble = %SpeechBubble
 @onready var bookmark_label: Label = %BookmarkLabel
 @onready var echo_label: Label = %Echo
 @onready var level_meter: PawMeter = %PawMeter
@@ -396,6 +398,7 @@ func _relayout() -> void:
 		node.size = rect.size
 	for item: String in _layout.fonts:
 		stage.get_node(item).add_theme_font_size_override("font_size", _layout.fonts[item])
+	speech_bubble.place(_layout.bubble, _layout.bubble_tip)
 	clear_button.text = "CLEAR" if clear_button.size.x > 120.0 else "X"
 
 	if board:
