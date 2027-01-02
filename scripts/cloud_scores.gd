@@ -6,7 +6,7 @@ extends Node
 const HighScores := preload("res://scripts/high_scores.gd")
 
 ## The web app address from step 5 in cloud/Code.gs. Empty means no world scores.
-const URL := "https://script.google.com/macros/s/AKfycbywuYJ5XgqZaWnN6y_b3iT2H-Yh4E_KilDwnR0Gt5zooCkA5dS6HyXf6SbDF86iIs--/exec"
+const URL := "https://script.google.com/macros/s/AKfycbxbneS3lEI4n8QmvNVIjqNQUmH0C4wqhpjObZYkXRBjNpbhOuR3fLl0Ak6y1UUa70Jg/exec"
 
 signal updated  ## The world table answered, or couldn't be reached.
 
